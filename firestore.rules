@@ -29,9 +29,13 @@ service cloud.firestore {
     }
 
     function isBootstrappedAdmin() {
-      return isVerifiedUser() &&
+      return isSignedIn() &&
         request.auth.token.email is string &&
-        request.auth.token.email.lower() == 'btecheditor1@gmail.com';
+        request.auth.token.email.lower() == 'btecheditor1@gmail.com' &&
+        (
+          request.auth.token.email_verified == true ||
+          request.auth.token.firebase.sign_in_provider == 'password'
+        );
     }
 
     function isAdmin() {
@@ -284,6 +288,73 @@ service cloud.firestore {
         incoming().visitedAt == request.time;
       allow update: if false;
       allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    function isValidVoiceNoteMeta(data) {
+      return data.keys().hasAll([
+        'title',
+        'note',
+        'mimeType',
+        'durationSec',
+        'chunkCount',
+        'updatedAt',
+        'updatedBy'
+      ]) &&
+      data.keys().hasOnly([
+        'title',
+        'note',
+        'mimeType',
+        'durationSec',
+        'chunkCount',
+        'updatedAt',
+        'updatedBy'
+      ]) &&
+      isBoundedString(data.title, 1, 160) &&
+      isBoundedString(data.note, 0, 600) &&
+      isBoundedString(data.mimeType, 1, 100) &&
+      data.durationSec is number &&
+      data.durationSec >= 0 &&
+      data.durationSec <= 900 &&
+      data.chunkCount is int &&
+      data.chunkCount >= 1 &&
+      data.chunkCount <= 25 &&
+      data.updatedAt is timestamp &&
+      isBoundedString(data.updatedBy, 1, 128) &&
+      data.updatedBy == request.auth.uid;
+    }
+
+    function isValidVoiceNoteChunk(data) {
+      return data.keys().hasAll(['index', 'data']) &&
+        data.keys().hasOnly(['index', 'data']) &&
+        data.index is int &&
+        data.index >= 0 &&
+        data.index < 25 &&
+        isBoundedString(data.data, 1, 260000);
+    }
+
+    // Singleton voice note from Benjamin (publicly readable, admin-only write/delete)
+    match /voiceNote/{noteId} {
+      allow get: if isValidId(noteId) && noteId == 'main';
+      allow list: if false;
+      allow create: if isValidId(noteId) &&
+        noteId == 'main' &&
+        isAdmin() &&
+        isValidVoiceNoteMeta(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(noteId) &&
+        noteId == 'main' &&
+        isAdmin() &&
+        isValidVoiceNoteMeta(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(noteId) && noteId == 'main' && isAdmin();
+
+      match /chunks/{chunkId} {
+        allow get: if isValidId(noteId) && noteId == 'main' && isValidId(chunkId);
+        allow list: if isValidId(noteId) && noteId == 'main' && resource.data.index is int && resource.data.index >= 0;
+        allow create: if isValidId(noteId) && noteId == 'main' && isValidId(chunkId) && isAdmin() && isValidVoiceNoteChunk(incoming());
+        allow update: if isValidId(noteId) && noteId == 'main' && isValidId(chunkId) && isAdmin() && isValidVoiceNoteChunk(incoming());
+        allow delete: if isValidId(noteId) && noteId == 'main' && isValidId(chunkId) && isAdmin();
+      }
     }
 
     // Protected admin allowlist (signed-in users may read only their own membership doc)

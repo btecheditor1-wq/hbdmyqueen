@@ -7,6 +7,7 @@ import {
   GoogleAuthProvider,
   inMemoryPersistence,
   setPersistence,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
   signOut,
@@ -39,7 +40,10 @@ import {
   type MemoryNote,
   type RatingSubmission,
   type SiteContent,
+  type VoiceNoteData,
+  type VoiceNoteMeta,
 } from '../types/birthday';
+import { base64ToBlob, blobToBase64 } from './voiceNoteUtils';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -138,6 +142,22 @@ export function formatFriendlyError(err: unknown, fallback = 'Something went wro
   if (code === 'auth/web-storage-unsupported') {
     return 'This browser is blocking sign-in storage. Enable cookies/site data or open in Safari/Chrome.';
   }
+  if (
+    code === 'auth/invalid-credential' ||
+    code === 'auth/wrong-password' ||
+    code === 'auth/user-not-found'
+  ) {
+    return 'Incorrect email or password. Make sure this account is added under Firebase Authentication → Users.';
+  }
+  if (code === 'auth/invalid-email') {
+    return 'Please enter a valid email address.';
+  }
+  if (code === 'auth/operation-not-allowed') {
+    return 'Email/Password sign-in is disabled in Firebase Authentication → Sign-in method. Please enable it in your Firebase Console.';
+  }
+  if (code === 'auth/too-many-requests') {
+    return 'Too many failed sign-in attempts. Please wait a moment and try again.';
+  }
 
   if (!(err instanceof Error)) return fallback;
   try {
@@ -194,7 +214,20 @@ export async function consumeRedirectSignIn(): Promise<User | null> {
   }
 }
 
-// Cross-browser Google Sign-In: popup first, automatic redirect fallback for Safari/mobile/Firefox popup blockers
+export async function signInAdminWithEmailPassword(
+  email: string,
+  password: string
+): Promise<User> {
+  await authPersistenceReady;
+  const cleanEmail = email.trim();
+  if (!cleanEmail || !password) {
+    throw new Error('Please enter both your admin email and password.');
+  }
+  const result = await signInWithEmailAndPassword(auth, cleanEmail, password);
+  return result.user;
+}
+
+// Cross-browser Google Sign-In fallback (popup first, redirect on Safari/mobile popup blockers)
 export async function signInAdminWithGoogle(): Promise<{ user: User | null; redirecting: boolean }> {
   await authPersistenceReady;
   try {
@@ -217,11 +250,19 @@ export async function signOutAdmin(): Promise<void> {
   await signOut(auth);
 }
 
+function isBootstrappedAdminIdentity(user: User | null): boolean {
+  if (!user || !user.email) return false;
+  if (user.email.toLowerCase() !== BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()) return false;
+  const isPasswordProvider = user.providerData.some((p) => p.providerId === 'password');
+  return Boolean(user.emailVerified || isPasswordProvider);
+}
+
 export async function checkIsAdminUser(user: User | null): Promise<boolean> {
-  if (!user || !user.emailVerified) return false;
-  if (user.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()) {
+  if (!user) return false;
+  if (isBootstrappedAdminIdentity(user)) {
     return true;
   }
+  if (!user.emailVerified) return false;
   try {
     const snap = await getDoc(doc(db, 'admins', user.uid));
     return snap.exists();
@@ -345,9 +386,9 @@ export async function fetchSiteContent(): Promise<SiteContent> {
 
 export async function saveSiteContent(content: SiteContent): Promise<SiteContent> {
   const user = auth.currentUser;
-  if (!user) throw new Error('Please sign in with your admin Google account to save changes.');
-  if (!user.emailVerified) {
-    throw new Error('Your Google account email is not verified yet. Please verify it and sign in again.');
+  if (!user) throw new Error('Please sign in with your admin account to save changes.');
+  if (!isBootstrappedAdminIdentity(user) && !user.emailVerified) {
+    throw new Error('Your account email is not verified yet. Please sign in with your authorized admin account.');
   }
   const path = 'siteContent/main';
   const clean = sanitizeSiteContentFields(content);
@@ -566,5 +607,178 @@ export async function fetchVisitCount(): Promise<number> {
     return snap.data().count;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+// --- Chunked Voice Note Storage (Firestore, zero Cloudinary, cross-browser) ---
+const VOICE_CHUNK_SIZE = 220000;
+const VOICE_MAX_CHUNKS = 25; // ~4.1 MB raw audio max (plenty for 3-6+ min compressed voice note)
+
+export async function fetchVoiceNoteMeta(): Promise<VoiceNoteMeta | null> {
+  const path = 'voiceNote/main';
+  try {
+    const snap = await getDoc(doc(db, 'voiceNote', 'main'));
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    return {
+      title: typeof data.title === 'string' && data.title ? data.title : 'One Last Thing From Benjamin',
+      note: typeof data.note === 'string' ? data.note : '',
+      mimeType: typeof data.mimeType === 'string' && data.mimeType ? data.mimeType : 'audio/mp4',
+      durationSec: typeof data.durationSec === 'number' ? data.durationSec : 0,
+      chunkCount: typeof data.chunkCount === 'number' ? data.chunkCount : 0,
+      updatedAt: data.updatedAt instanceof Timestamp ? data.updatedAt.toDate() : null,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function fetchVoiceNoteFull(): Promise<VoiceNoteData | null> {
+  const meta = await fetchVoiceNoteMeta();
+  if (!meta || meta.chunkCount <= 0) return null;
+  const path = 'voiceNote/main/chunks';
+  try {
+    const q = query(
+      collection(db, 'voiceNote', 'main', 'chunks'),
+      where('index', '>=', 0),
+      orderBy('index', 'asc'),
+      limit(VOICE_MAX_CHUNKS)
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) return null;
+    const joined = snap.docs
+      .map((d) => ({
+        index: typeof d.data().index === 'number' ? d.data().index : 0,
+        data: String(d.data().data || ''),
+      }))
+      .sort((a, b) => a.index - b.index)
+      .map((c) => c.data)
+      .join('');
+    if (!joined) return null;
+    const blob = base64ToBlob(joined, meta.mimeType);
+    const blobUrl = URL.createObjectURL(blob);
+    return { ...meta, blobUrl };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function saveVoiceNote(input: {
+  blob: Blob;
+  mimeType: string;
+  durationSec: number;
+  title: string;
+  note: string;
+  onProgress?: (pct: number) => void;
+}): Promise<VoiceNoteMeta> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Please sign in with your admin account first.');
+  if (!isBootstrappedAdminIdentity(user) && !user.emailVerified) {
+    throw new Error('Your account email is not verified yet.');
+  }
+
+  const base64 = await blobToBase64(input.blob);
+  if (!base64 || base64.length === 0) {
+    throw new Error('Recorded audio is empty. Please try recording again.');
+  }
+  const chunkCount = Math.ceil(base64.length / VOICE_CHUNK_SIZE);
+  if (chunkCount > VOICE_MAX_CHUNKS) {
+    throw new Error(
+      'This audio file is slightly too large (max ~4 MB). Try recording a shorter voice note or compressing the MP3/M4A.'
+    );
+  }
+
+  const safeTitle = input.title.trim().slice(0, 120) || 'One Last Thing From Benjamin';
+  const safeNote = input.note.trim().slice(0, 450);
+  const safeMime = (input.mimeType || input.blob.type || 'audio/mp4').split(';')[0].trim().slice(0, 100);
+  const safeDuration = Math.min(900, Math.max(0, Math.round(input.durationSec || 0)));
+
+  try {
+    // Delete any leftover old chunks beyond the new count
+    const oldSnap = await getDocs(
+      query(
+        collection(db, 'voiceNote', 'main', 'chunks'),
+        where('index', '>=', 0),
+        limit(VOICE_MAX_CHUNKS)
+      )
+    );
+    const oldToDelete = oldSnap.docs.filter((d) => {
+      const idx = d.data().index;
+      return typeof idx === 'number' && idx >= chunkCount;
+    });
+
+    // Write chunks sequentially/in small batches with progress updates
+    for (let i = 0; i < chunkCount; i++) {
+      const slice = base64.slice(i * VOICE_CHUNK_SIZE, (i + 1) * VOICE_CHUNK_SIZE);
+      await setDoc(doc(db, 'voiceNote', 'main', 'chunks', String(i)), {
+        index: i,
+        data: slice,
+      });
+      input.onProgress?.(Math.round(((i + 1) / (chunkCount + 1)) * 100));
+    }
+
+    await Promise.all(oldToDelete.map((d) => deleteDoc(d.ref)));
+
+    await setDoc(doc(db, 'voiceNote', 'main'), {
+      title: safeTitle,
+      note: safeNote,
+      mimeType: safeMime,
+      durationSec: safeDuration,
+      chunkCount,
+      updatedAt: serverTimestamp(),
+      updatedBy: user.uid,
+    });
+    input.onProgress?.(100);
+
+    return {
+      title: safeTitle,
+      note: safeNote,
+      mimeType: safeMime,
+      durationSec: safeDuration,
+      chunkCount,
+      updatedAt: new Date(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'voiceNote/main');
+  }
+}
+
+export async function updateVoiceNoteDetails(title: string, note: string): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Please sign in with your admin Google account first.');
+  const existing = await fetchVoiceNoteMeta();
+  if (!existing) throw new Error('Record or upload a voice note first.');
+  const path = 'voiceNote/main';
+  try {
+    await setDoc(doc(db, 'voiceNote', 'main'), {
+      title: title.trim().slice(0, 120) || 'One Last Thing From Benjamin',
+      note: note.trim().slice(0, 450),
+      mimeType: existing.mimeType,
+      durationSec: existing.durationSec,
+      chunkCount: existing.chunkCount,
+      updatedAt: serverTimestamp(),
+      updatedBy: user.uid,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteVoiceNote(): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Please sign in with your admin Google account first.');
+  const path = 'voiceNote/main';
+  try {
+    const oldSnap = await getDocs(
+      query(
+        collection(db, 'voiceNote', 'main', 'chunks'),
+        where('index', '>=', 0),
+        limit(VOICE_MAX_CHUNKS)
+      )
+    );
+    await Promise.all(oldSnap.docs.map((d) => deleteDoc(d.ref)));
+    await deleteDoc(doc(db, 'voiceNote', 'main'));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }

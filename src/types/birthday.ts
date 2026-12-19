@@ -8,6 +8,7 @@ export type ExperienceStep =
   | 'exp05'
   | 'exp06'
   | 'exp07'
+  | 'voicenote'
   | 'rating';
 
 export const STEP_ORDER: ExperienceStep[] = [
@@ -20,6 +21,7 @@ export const STEP_ORDER: ExperienceStep[] = [
   'exp05',
   'exp06',
   'exp07',
+  'voicenote',
   'rating',
 ];
 
@@ -33,8 +35,22 @@ export const STEP_META: Record<ExperienceStep, { num: string; label: string }> =
   exp05: { num: '05', label: 'Remember When' },
   exp06: { num: '06', label: 'Make a Wish' },
   exp07: { num: '07', label: 'Finale' },
-  rating: { num: '08', label: 'Your Review' },
+  voicenote: { num: '08', label: 'Voice Note' },
+  rating: { num: '09', label: 'Your Review' },
 };
+
+export interface VoiceNoteMeta {
+  title: string;
+  note: string;
+  mimeType: string;
+  durationSec: number;
+  chunkCount: number;
+  updatedAt?: Date | null;
+}
+
+export interface VoiceNoteData extends VoiceNoteMeta {
+  blobUrl: string;
+}
 
 export interface SiteContent {
   brandTitle: string;

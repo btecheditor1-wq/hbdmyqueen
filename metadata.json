@@ -1,6 +1,6 @@
 {
   "name": "HBD MY QUEEN (ASMAT)",
   "description": "An extraordinary, interactive 3D luxury birthday experience crafted exclusively for ASMAT.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

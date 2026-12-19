@@ -56,7 +56,7 @@ export function Exp07Finale({ content, onFireworkPulse, onNext }: Exp07FinalePro
             onClick={onNext}
             className="rosegold-btn inline-flex items-center gap-2.5 px-8 py-3.5 rounded-full text-xs sm:text-sm font-semibold tracking-[0.08em] whitespace-nowrap"
           >
-            <span>Rate Benjamin’s Surprise</span>
+            <span>Hear Benjamin’s Voice Note</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>

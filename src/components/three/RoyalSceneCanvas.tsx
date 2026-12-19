@@ -43,6 +43,7 @@ const STEP_BG_COLORS: Record<ExperienceStep, number> = {
   exp05: 0xf8dce7,
   exp06: 0xf6d4e2,
   exp07: 0xf4ccdc,
+  voicenote: 0xf9dde8,
   rating: 0xfce5ee,
 };
 
@@ -353,6 +354,7 @@ export function RoyalSceneCanvas({
         s.step === 'opening' ||
         s.step === 'exp01' ||
         s.step === 'exp07' ||
+        s.step === 'voicenote' ||
         s.step === 'rating';
       const showCake = s.step === 'intro' || s.step === 'exp06';
       const showGift = s.step === 'exp03';
@@ -433,16 +435,21 @@ export function RoyalSceneCanvas({
         cakeRig.group.scale.setScalar(
           THREE.MathUtils.damp(cakeRig.group.scale.x, isMobile ? 0.78 : 1.05, 3.2, dt)
         );
-      } else if (s.step === 'exp07' || s.step === 'rating') {
+      } else if (s.step === 'exp07' || s.step === 'voicenote' || s.step === 'rating') {
         _targetCam.set(pointer.x * 0.65, 0.45 - pointer.y * 0.35, isMobile ? 11.2 : 9.2);
         _targetLook.set(0, 0.2, 0);
         heartRig.group.position.set(
           THREE.MathUtils.damp(heartRig.group.position.x, 0, 3, dt),
-          THREE.MathUtils.damp(heartRig.group.position.y, s.step === 'exp07' ? 1.45 : 2.1, 3, dt),
+          THREE.MathUtils.damp(
+            heartRig.group.position.y,
+            s.step === 'exp07' ? 1.45 : s.step === 'voicenote' ? 1.9 : 2.1,
+            3,
+            dt
+          ),
           THREE.MathUtils.damp(heartRig.group.position.z, -2.5, 3, dt)
         );
         heartRig.group.scale.setScalar(
-          THREE.MathUtils.damp(heartRig.group.scale.x, s.step === 'exp07' ? 0.95 : 0.75, 3, dt)
+          THREE.MathUtils.damp(heartRig.group.scale.x, s.step === 'exp07' ? 0.95 : 0.78, 3, dt)
         );
       } else {
         _targetCam.set(pointer.x * 0.45, 0.3 - pointer.y * 0.25, 9.2);

@@ -5,11 +5,13 @@ import {
   Check,
   ExternalLink,
   Eye,
+  EyeOff,
   Heart,
   Link2,
   Lock,
   LogOut,
   Mail,
+  Mic,
   Music,
   Plus,
   RefreshCw,
@@ -19,6 +21,7 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
+import { VoiceNoteTab } from './VoiceNoteTab';
 import {
   addMemoryNote,
   auth,
@@ -29,8 +32,10 @@ import {
   fetchMemoryNotes,
   fetchSiteContent,
   fetchVisitCount,
+  fetchVoiceNoteMeta,
   formatFriendlyError,
   saveSiteContent,
+  signInAdminWithEmailPassword,
   signInAdminWithGoogle,
   signOutAdmin,
   subscribeToRatings,
@@ -41,9 +46,10 @@ import {
   type MemoryNote,
   type RatingSubmission,
   type SiteContent,
+  type VoiceNoteMeta,
 } from '../../types/birthday';
 
-type AdminTab = 'overview' | 'copy' | 'letter' | 'memories' | 'music' | 'reviews';
+type AdminTab = 'overview' | 'copy' | 'letter' | 'memories' | 'voicenote' | 'music' | 'reviews';
 
 interface AdminPanelProps {
   onContentSaved: (content: SiteContent) => void;
@@ -63,6 +69,9 @@ export function AdminPanel({
   const [isAdmin, setIsAdmin] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [draft, setDraft] = useState<SiteContent>({ ...DEFAULT_SITE_CONTENT });
@@ -70,6 +79,7 @@ export function AdminPanel({
   const [ratings, setRatings] = useState<RatingSubmission[]>([]);
   const [ratingsError, setRatingsError] = useState<string | null>(null);
   const [visitCount, setVisitCount] = useState<number | null>(null);
+  const [voiceNoteMeta, setVoiceNoteMeta] = useState<VoiceNoteMeta | null>(null);
 
   const [dataLoading, setDataLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -110,10 +120,11 @@ export function AdminPanel({
     setDataLoading(true);
     const errors: string[] = [];
 
-    const [contentRes, notesRes, countRes] = await Promise.allSettled([
+    const [contentRes, notesRes, countRes, voiceRes] = await Promise.allSettled([
       fetchSiteContent(),
       fetchMemoryNotes(),
       fetchVisitCount(),
+      fetchVoiceNoteMeta(),
     ]);
 
     if (contentRes.status === 'fulfilled') {
@@ -134,6 +145,10 @@ export function AdminPanel({
       setVisitCount(countRes.value);
     } else {
       setVisitCount(null);
+    }
+
+    if (voiceRes.status === 'fulfilled') {
+      setVoiceNoteMeta(voiceRes.value);
     }
 
     if (errors.length > 0) {
@@ -168,6 +183,32 @@ export function AdminPanel({
     return () => unsub();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authReady, user?.uid, isAdmin]);
+
+  const handleEmailPasswordLogin = async (e: FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    if (!loginEmail.trim() || !loginPassword) {
+      setAuthError('Please enter both your email address and password.');
+      return;
+    }
+    setAuthLoading(true);
+    try {
+      const signedIn = await signInAdminWithEmailPassword(loginEmail, loginPassword);
+      const allowed = await checkIsAdminUser(signedIn);
+      setIsAdmin(allowed);
+      if (allowed) {
+        setLoginPassword('');
+      } else {
+        setAuthError(
+          `Signed in as ${signedIn.email || 'unknown user'}, which does not have admin access to this private control room.`
+        );
+      }
+    } catch (err) {
+      setAuthError(formatFriendlyError(err, 'Sign-in failed. Please check your email and password.'));
+    } finally {
+      setAuthLoading(false);
+    }
+  };
 
   const handleGoogleLogin = async () => {
     setAuthError(null);
@@ -374,10 +415,10 @@ export function AdminPanel({
           <h1 className="font-serif font-semibold text-3xl sm:text-4xl text-[#351023] mb-2">
             Private Control Room
           </h1>
-          <p className="text-sm text-[#54223B] leading-relaxed mb-7">
+          <p className="text-sm text-[#54223B] leading-relaxed mb-6">
             {user && !isAdmin
               ? 'This account is not authorized to edit ASMAT’s birthday experience.'
-              : 'Sign in with your authorized Google account to manage the personal letter, “Remember when…” notes, messages, music, and reviews.'}
+              : 'Sign in with your admin email and password to manage the personal letter, “Remember when…” notes, voice note, music, and reviews.'}
           </p>
 
           {authError && (
@@ -404,22 +445,92 @@ export function AdminPanel({
               </button>
             </div>
           ) : (
-            <div className="flex flex-col gap-3">
-              <button
-                type="button"
-                disabled={authLoading}
-                onClick={() => void handleGoogleLogin()}
-                className="rosegold-btn w-full py-3.5 rounded-full text-xs font-semibold tracking-[0.08em] disabled:opacity-60"
-              >
-                {authLoading ? 'Signing In…' : 'Sign In with Google'}
-              </button>
-              <button
-                type="button"
-                onClick={onReturnPublic}
-                className="pink-outline-btn w-full py-3 rounded-full text-xs font-medium"
-              >
-                Back to Public Site
-              </button>
+            <div className="flex flex-col gap-4 text-left">
+              <form onSubmit={(e) => void handleEmailPasswordLogin(e)} className="space-y-4">
+                <div>
+                  <label
+                    htmlFor="admin-login-email"
+                    className="block text-xs font-medium text-[#351023] mb-1.5"
+                  >
+                    Email Address
+                  </label>
+                  <input
+                    id="admin-login-email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    placeholder="admin@example.com"
+                    className="pink-input w-full rounded-xl px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="admin-login-password"
+                    className="block text-xs font-medium text-[#351023] mb-1.5"
+                  >
+                    Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="admin-login-password"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete="current-password"
+                      required
+                      value={loginPassword}
+                      onChange={(e) => setLoginPassword(e.target.value)}
+                      placeholder="Enter your password"
+                      className="pink-input w-full rounded-xl pl-3.5 pr-11 py-2.5 text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-[#6E3752] hover:text-[#D43D75] transition-colors"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={authLoading}
+                  className="rosegold-btn w-full py-3.5 rounded-full text-xs font-semibold tracking-[0.08em] disabled:opacity-60"
+                >
+                  {authLoading ? 'Signing In…' : 'Sign In'}
+                </button>
+              </form>
+
+              <div className="flex items-center gap-3 py-1">
+                <div className="h-px flex-1 bg-[#D43D75]/20" />
+                <span className="text-[11px] uppercase tracking-[0.12em] text-[#8E536E]">or</span>
+                <div className="h-px flex-1 bg-[#D43D75]/20" />
+              </div>
+
+              <div className="flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  disabled={authLoading}
+                  onClick={() => void handleGoogleLogin()}
+                  className="pink-outline-btn w-full py-3 rounded-full text-xs font-semibold disabled:opacity-60"
+                >
+                  Sign In with Google
+                </button>
+                <button
+                  type="button"
+                  onClick={onReturnPublic}
+                  className="w-full py-2.5 rounded-full text-xs font-medium text-[#6E3752] hover:text-[#D43D75] transition-colors"
+                >
+                  Back to Public Site
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -432,6 +543,7 @@ export function AdminPanel({
     { id: 'letter', label: 'Personal Letter', icon: Mail },
     { id: 'copy', label: 'Messages', icon: Save },
     { id: 'memories', label: 'Remember When…', icon: BookHeart },
+    { id: 'voicenote', label: 'Voice Note', icon: Mic },
     { id: 'music', label: 'Music', icon: Music },
     { id: 'reviews', label: `Reviews (${ratings.length})`, icon: Star },
   ];
@@ -607,6 +719,12 @@ export function AdminPanel({
                           {memoryNotes.length === 0
                             ? '3 sample notes'
                             : `${memoryNotes.length} custom note${memoryNotes.length === 1 ? '' : 's'}`}
+                        </span>
+                      </div>
+                      <div className="py-3 flex items-center justify-between gap-4">
+                        <span className="text-[#351023]">Final Voice Note</span>
+                        <span className="text-xs font-semibold text-[#D43D75]">
+                          {voiceNoteMeta ? 'Published & live' : 'Not recorded yet'}
                         </span>
                       </div>
                       <div className="py-3 flex items-center justify-between gap-4">
@@ -961,6 +1079,13 @@ export function AdminPanel({
                     </div>
                   )}
                 </div>
+              )}
+
+              {activeTab === 'voicenote' && (
+                <VoiceNoteTab
+                  onNotice={showNotice}
+                  onMetaChanged={(m) => setVoiceNoteMeta(m)}
+                />
               )}
 
               {activeTab === 'music' && (

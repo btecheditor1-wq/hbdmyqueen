@@ -8,6 +8,7 @@ import { Exp04Letter } from './components/experiences/Exp04Letter';
 import { Exp05Gallery } from './components/experiences/Exp05Gallery';
 import { Exp06Wish } from './components/experiences/Exp06Wish';
 import { Exp07Finale } from './components/experiences/Exp07Finale';
+import { Exp08VoiceNote } from './components/experiences/Exp08VoiceNote';
 import { IntroScreen } from './components/experiences/IntroScreen';
 import { OpeningScreen } from './components/experiences/OpeningScreen';
 import { RatingScreen } from './components/experiences/RatingScreen';
@@ -363,6 +364,18 @@ export default function App() {
                     onFireworkPulse={() => {
                       romanticAudio.playChime(880);
                       setCelebrationPulse((p) => p + 1);
+                    }}
+                    onNext={handleGoNext}
+                  />
+                )}
+                {step === 'voicenote' && (
+                  <Exp08VoiceNote
+                    recipientName={content.recipientName}
+                    onVoiceStart={() => {
+                      if (soundOn) {
+                        romanticAudio.stop();
+                        setSoundOn(false);
+                      }
                     }}
                     onNext={handleGoNext}
                   />
