@@ -164,7 +164,7 @@ export function formatFriendlyError(err: unknown, fallback = 'Something went wro
     const parsed = JSON.parse(err.message) as Partial<FirestoreErrorInfo>;
     if (parsed?.error) {
       if (parsed.error.includes('Missing or insufficient permissions')) {
-        return `Permission denied on ${parsed.path || 'database'}. Please sign out and sign back in with ${BOOTSTRAPPED_ADMIN_EMAIL}.`;
+        return `Permission denied on ${parsed.path || 'database'}. Make sure you are signed in with ${BOOTSTRAPPED_ADMIN_EMAIL} and try refreshing.`;
       }
       if (parsed.error.includes('requires an index')) {
         return `Database query index is still building for ${parsed.path || 'collection'}.`;
@@ -439,7 +439,7 @@ export async function addMemoryNote(input: {
   order: number;
 }): Promise<string> {
   const user = auth.currentUser;
-  if (!user) throw new Error('Please sign in with your admin Google account first.');
+  if (!user) throw new Error('Please sign in with your admin account first.');
   const title = input.title.trim().slice(0, 120);
   const message = input.message.trim().slice(0, 800);
   if (!title || !message) {
@@ -471,7 +471,7 @@ export async function updateMemoryNote(
   }
 ): Promise<void> {
   const user = auth.currentUser;
-  if (!user) throw new Error('Please sign in with your admin Google account first.');
+  if (!user) throw new Error('Please sign in with your admin account first.');
   const title = input.title.trim().slice(0, 120);
   const message = input.message.trim().slice(0, 800);
   if (!title || !message) {
@@ -492,7 +492,7 @@ export async function updateMemoryNote(
 
 export async function deleteMemoryNote(id: string): Promise<void> {
   const user = auth.currentUser;
-  if (!user) throw new Error('Please sign in with your admin Google account first.');
+  if (!user) throw new Error('Please sign in with your admin account first.');
   const path = `memoryNotes/${id}`;
   try {
     await deleteDoc(doc(db, 'memoryNotes', id));
@@ -745,7 +745,7 @@ export async function saveVoiceNote(input: {
 
 export async function updateVoiceNoteDetails(title: string, note: string): Promise<void> {
   const user = auth.currentUser;
-  if (!user) throw new Error('Please sign in with your admin Google account first.');
+  if (!user) throw new Error('Please sign in with your admin account first.');
   const existing = await fetchVoiceNoteMeta();
   if (!existing) throw new Error('Record or upload a voice note first.');
   const path = 'voiceNote/main';
@@ -766,7 +766,7 @@ export async function updateVoiceNoteDetails(title: string, note: string): Promi
 
 export async function deleteVoiceNote(): Promise<void> {
   const user = auth.currentUser;
-  if (!user) throw new Error('Please sign in with your admin Google account first.');
+  if (!user) throw new Error('Please sign in with your admin account first.');
   const path = 'voiceNote/main';
   try {
     const oldSnap = await getDocs(

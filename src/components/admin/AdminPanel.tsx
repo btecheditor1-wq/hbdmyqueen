@@ -42,6 +42,7 @@ import {
   updateMemoryNote,
 } from '../../lib/firebase';
 import {
+  DEFAULT_LETTER_PLACEHOLDER,
   DEFAULT_SITE_CONTENT,
   type MemoryNote,
   type RatingSubmission,
@@ -92,6 +93,8 @@ export function AdminPanel({
   const [noteMessage, setNoteMessage] = useState('');
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [savingNote, setSavingNote] = useState(false);
+  const [showLetterPreview, setShowLetterPreview] = useState(false);
+  const [letterNotice, setLetterNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
     void consumeRedirectSignIn();
@@ -240,24 +243,33 @@ export function AdminPanel({
     }
   };
 
-  const handleSaveContent = async (nextContent?: SiteContent) => {
+  const handleSaveContent = async (nextContent?: SiteContent, fromLetterTab = false) => {
     const payload = nextContent ?? draft;
     const rawMusic = (payload.musicUrl || '').trim();
     if (rawMusic.length > 0 && !rawMusic.startsWith('https://')) {
-      showNotice(
-        'err',
-        'Custom audio link must start with https:// (or leave it blank to use the built-in music-box melody).'
-      );
+      const msg =
+        'Custom audio link in the Music tab must start with https:// (or leave it blank to use the built-in melody).';
+      showNotice('err', msg);
+      if (fromLetterTab) setLetterNotice({ type: 'err', text: msg });
       return;
     }
     setSaving(true);
+    if (fromLetterTab) setLetterNotice(null);
     try {
       const savedClean = await saveSiteContent(payload);
       setDraft(savedClean);
       onContentSaved(savedClean);
-      showNotice('ok', 'Saved! Every setting is live on the birthday experience.');
+      const okMsg = fromLetterTab
+        ? savedClean.exp04IsPlaceholder || !savedClean.exp04LetterBody.trim()
+          ? 'Saved — placeholder text is currently active.'
+          : 'Personal letter saved! It is now live behind the pink wax seal.'
+        : 'Saved! Every setting is live on the birthday experience.';
+      showNotice('ok', okMsg);
+      if (fromLetterTab) setLetterNotice({ type: 'ok', text: okMsg });
     } catch (err) {
-      showNotice('err', formatFriendlyError(err, 'Failed to save changes.'));
+      const errMsg = formatFriendlyError(err, 'Failed to save changes.');
+      showNotice('err', errMsg);
+      if (fromLetterTab) setLetterNotice({ type: 'err', text: errMsg });
     } finally {
       setSaving(false);
     }
@@ -600,7 +612,7 @@ export function AdminPanel({
       {notice && (
         <div
           role="status"
-          className={`px-5 sm:px-8 py-2.5 text-xs flex items-center gap-2 border-b font-medium ${
+          className={`sticky top-0 z-30 px-5 sm:px-8 py-2.5 text-xs flex items-center gap-2 border-b font-medium shadow-sm ${
             notice.type === 'ok'
               ? 'bg-[#EAF8F0] border-[#82C9A2] text-[#1E5C3A]'
               : 'bg-[#FDE8EE] border-[#E87A9E] text-[#9E2756]'
@@ -843,17 +855,70 @@ export function AdminPanel({
                     <span>Show temporary placeholder text instead of my draft</span>
                   </label>
 
-                  <div className="pt-2">
+                  <p className="text-xs font-medium text-[#6E3752]">
+                    {draft.exp04IsPlaceholder || !draft.exp04LetterBody.trim()
+                      ? 'Status: Temporary placeholder text will be shown until you type a letter and save.'
+                      : 'Status: Ready — your personal letter will appear behind the pink wax seal.'}
+                  </p>
+
+                  {letterNotice && (
+                    <div
+                      role="status"
+                      className={`rounded-xl px-4 py-2.5 text-xs font-medium flex items-center gap-2 border ${
+                        letterNotice.type === 'ok'
+                          ? 'bg-[#EAF8F0] border-[#82C9A2] text-[#1E5C3A]'
+                          : 'bg-[#FDE8EE] border-[#E87A9E] text-[#9E2756]'
+                      }`}
+                    >
+                      {letterNotice.type === 'ok' ? (
+                        <Check className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span>{letterNotice.text}</span>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-3 pt-2">
                     <button
                       type="button"
-                      onClick={() => void handleSaveContent()}
+                      onClick={() => void handleSaveContent(undefined, true)}
                       disabled={saving}
                       className="rosegold-btn inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-xs font-semibold disabled:opacity-60"
                     >
                       <Save className="w-3.5 h-3.5" />
                       <span>{saving ? 'Saving…' : 'Save Personal Letter'}</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowLetterPreview((prev) => !prev)}
+                      className="pink-outline-btn inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-medium"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>{showLetterPreview ? 'Hide Preview' : 'Preview Letter'}</span>
+                    </button>
                   </div>
+
+                  {showLetterPreview && (
+                    <article className="letter-paper rounded-2xl p-6 sm:p-8 mt-4">
+                      <p className="font-serif italic font-semibold text-xl sm:text-2xl text-[#A82558] mb-4">
+                        {draft.exp04Salutation}
+                      </p>
+                      <div className="font-serif italic text-base sm:text-lg text-[#351023] leading-[1.85] whitespace-pre-wrap">
+                        {draft.exp04IsPlaceholder || !draft.exp04LetterBody.trim()
+                          ? DEFAULT_LETTER_PLACEHOLDER
+                          : draft.exp04LetterBody.trim()}
+                      </div>
+                      <div className="mt-6 pt-4 border-t border-[#E6B2C6]/75 flex flex-col items-end text-right">
+                        <p className="font-serif italic text-base text-[#6E3752]">
+                          {draft.exp04Closing}
+                        </p>
+                        <p className="font-serif font-semibold text-2xl rose-gold-text">
+                          {draft.exp04SenderName}
+                        </p>
+                      </div>
+                    </article>
+                  )}
                 </div>
               )}
 

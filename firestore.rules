@@ -253,7 +253,7 @@ service cloud.firestore {
     // Publicly readable "Remember when..." memory notes (query filters order >= 0)
     match /memoryNotes/{noteId} {
       allow get: if isValidId(noteId);
-      allow list: if resource.data.order is number && resource.data.order >= 0;
+      allow list: if isAdmin() || resource.data.order >= 0;
       allow create: if isValidId(noteId) &&
         isAdmin() &&
         isValidMemoryNote(incoming()) &&
@@ -350,7 +350,7 @@ service cloud.firestore {
 
       match /chunks/{chunkId} {
         allow get: if isValidId(noteId) && noteId == 'main' && isValidId(chunkId);
-        allow list: if isValidId(noteId) && noteId == 'main' && resource.data.index is int && resource.data.index >= 0;
+        allow list: if noteId == 'main' && (isAdmin() || resource.data.index >= 0);
         allow create: if isValidId(noteId) && noteId == 'main' && isValidId(chunkId) && isAdmin() && isValidVoiceNoteChunk(incoming());
         allow update: if isValidId(noteId) && noteId == 'main' && isValidId(chunkId) && isAdmin() && isValidVoiceNoteChunk(incoming());
         allow delete: if isValidId(noteId) && noteId == 'main' && isValidId(chunkId) && isAdmin();
