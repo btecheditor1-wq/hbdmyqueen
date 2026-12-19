@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Heart, Link2, RotateCcw, Star } from 'lucide-react';
-import { submitRating } from '../../lib/firebase';
+import { Heart, Link2, RotateCcw, Sparkles, Star } from 'lucide-react';
+import { formatFriendlyError, submitRating } from '../../lib/firebase';
 import type { SiteContent } from '../../types/birthday';
 
 interface RatingScreenProps {
@@ -32,8 +32,10 @@ export function RatingScreen({
   const [stars, setStars] = useState(5);
   const [hovered, setHovered] = useState<number | null>(null);
   const [feedback, setFeedback] = useState('');
+  const [savePreviewTest, setSavePreviewTest] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [savedToDb, setSavedToDb] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const displayStar = hovered ?? stars;
@@ -46,7 +48,8 @@ export function RatingScreen({
       return;
     }
 
-    if (isPreview) {
+    if (isPreview && !savePreviewTest) {
+      setSavedToDb(false);
       setSubmitted(true);
       onCelebrationPulse();
       return;
@@ -55,13 +58,15 @@ export function RatingScreen({
     setSubmitting(true);
     try {
       await submitRating(stars, feedback);
+      setSavedToDb(true);
       setSubmitted(true);
       onCelebrationPulse();
     } catch (err) {
       setError(
-        err instanceof Error
-          ? 'Could not save your review right now. Please try again in a moment.'
-          : 'Could not save your review right now.'
+        formatFriendlyError(
+          err,
+          'Could not save your review right now. Please try again in a moment.'
+        )
       );
       console.error('Rating submission failed:', err);
     } finally {
@@ -82,13 +87,16 @@ export function RatingScreen({
             transition={{ duration: 0.65 }}
             className="w-full royal-glass-elevated rounded-3xl p-8 sm:p-11 flex flex-col items-center"
           >
-            <p className="text-xs text-[#D44D7E] tracking-[0.14em] mb-3 font-semibold">
+            <p className="text-xs text-[#D43D75] tracking-[0.16em] mb-3 font-semibold uppercase">
               The Final Note
             </p>
-            <h2 className="font-serif font-semibold text-4xl sm:text-5xl text-[#3B1528] mb-3">
+            <h2 className="font-serif font-semibold text-4xl sm:text-5xl text-[#351023] mb-3 leading-[1.08]">
               {content.ratingHeadline}
             </h2>
-            <p className="text-sm sm:text-base text-[#5E2E46] mb-8 max-w-md">
+            <div className="editorial-rule w-32 mb-4">
+              <Sparkles className="w-3.5 h-3.5 text-[#D43D75]" />
+            </div>
+            <p className="text-sm sm:text-base text-[#54223B] mb-8 max-w-md">
               {content.ratingSubheadline}
             </p>
 
@@ -110,13 +118,11 @@ export function RatingScreen({
                     aria-label={`${num} star${num > 1 ? 's' : ''}`}
                     onMouseEnter={() => setHovered(num)}
                     onClick={() => setStars(num)}
-                    className="p-2 rounded-full transition-transform duration-150 hover:scale-115 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D44D7E]"
+                    className="p-2 rounded-full transition-transform duration-150 hover:scale-115 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D43D75]"
                   >
                     <Star
                       className={`w-9 h-9 sm:w-11 sm:h-11 transition-colors duration-200 ${
-                        active
-                          ? 'text-[#D44D7E] fill-[#E86F96]'
-                          : 'text-[#D44D7E]/25'
+                        active ? 'text-[#D43D75] fill-[#EC6495]' : 'text-[#D43D75]/25'
                       }`}
                     />
                   </button>
@@ -124,7 +130,7 @@ export function RatingScreen({
               })}
             </div>
 
-            <p className="font-serif italic font-semibold text-lg text-[#D44D7E] mb-7 min-h-[28px]">
+            <p className="font-serif italic font-semibold text-lg text-[#D43D75] mb-7 min-h-[28px]">
               {STAR_LABELS[displayStar - 1]}
             </p>
 
@@ -140,13 +146,25 @@ export function RatingScreen({
               placeholder="Tell Benjamin what made you smile while exploring your surprise..."
               className="pink-input w-full rounded-2xl px-5 py-4 text-sm resize-none mb-2"
             />
-            <div className="w-full flex items-center justify-between text-[11px] text-[#703E56] mb-6 px-1">
+            <div className="w-full flex items-center justify-between text-[11px] text-[#6E3752] mb-5 px-1">
               <span>Optional private note for Benjamin</span>
               <span className="tabular-nums">{feedback.length} / 1500</span>
             </div>
 
+            {isPreview && (
+              <label className="w-full flex items-center justify-center gap-2.5 text-xs text-[#54223B] mb-5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={savePreviewTest}
+                  onChange={(e) => setSavePreviewTest(e.target.checked)}
+                  className="accent-[#D43D75] w-4 h-4"
+                />
+                <span>Also save this test review to Admin Reviews</span>
+              </label>
+            )}
+
             {error && (
-              <p role="alert" className="text-xs text-[#BE3869] mb-4 font-medium">
+              <p role="alert" className="text-xs text-[#B8285C] mb-4 font-medium max-w-md">
                 {error}
               </p>
             )}
@@ -159,12 +177,6 @@ export function RatingScreen({
               <span>{submitting ? 'Sending…' : 'Submit My Review'}</span>
               <Heart className="w-4 h-4 fill-current" />
             </button>
-
-            {isPreview && (
-              <p className="text-[11px] text-[#703E56] mt-4">
-                Preview mode: submissions are simulated without altering real analytics.
-              </p>
-            )}
           </motion.form>
         ) : (
           <motion.div
@@ -178,24 +190,32 @@ export function RatingScreen({
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
               transition={{ type: 'spring', stiffness: 220, damping: 14, delay: 0.1 }}
-              className="w-16 h-16 rounded-full bg-[#FBE0EA] border border-[#D44D7E]/35 flex items-center justify-center"
+              className="w-16 h-16 rounded-full bg-gradient-to-br from-[#FFF0F6] to-[#FBD2E3] border border-[#D43D75]/35 flex items-center justify-center"
             >
-              <Heart className="w-8 h-8 text-[#D44D7E] fill-[#D44D7E]" />
+              <Heart className="w-8 h-8 text-[#D43D75] fill-[#D43D75]" />
             </motion.div>
 
-            <h2 className="font-serif font-semibold text-4xl sm:text-5xl text-[#3B1528]">
+            <h2 className="font-serif font-semibold text-4xl sm:text-5xl rose-gold-text">
               Thank You, {content.recipientName}
             </h2>
 
-            <p className="font-serif italic text-xl sm:text-2xl text-[#5E2E46] leading-[1.6] max-w-lg">
+            <p className="font-serif italic text-xl sm:text-2xl text-[#54223B] leading-[1.6] max-w-lg">
               {content.ratingThankYou}
             </p>
 
-            <div className="flex items-center gap-1.5 text-[#D44D7E]">
+            <div className="flex items-center gap-1.5 text-[#D43D75]">
               {Array.from({ length: stars }).map((_, i) => (
-                <Star key={i} className="w-5 h-5 fill-[#E86F96]" />
+                <Star key={i} className="w-5 h-5 fill-[#EC6495]" />
               ))}
             </div>
+
+            {isPreview && (
+              <p className="text-xs text-[#6E3752]">
+                {savedToDb
+                  ? 'Saved! Return to /admin → Reviews to see this submission.'
+                  : 'Preview simulation only — not saved to database.'}
+              </p>
+            )}
 
             <div className="flex flex-wrap items-center justify-center gap-3.5 pt-2">
               <button

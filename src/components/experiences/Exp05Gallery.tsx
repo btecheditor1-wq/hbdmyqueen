@@ -1,120 +1,100 @@
 import { useState, type MouseEvent } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, ChevronLeft, ChevronRight, Heart, X } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Heart, Sparkles, X } from 'lucide-react';
 import {
-  PLACEHOLDER_GALLERY_FRAMES,
-  type MemoryPhoto,
+  PLACEHOLDER_MEMORY_NOTES,
+  type MemoryNote,
   type SiteContent,
 } from '../../types/birthday';
 
 interface Exp05GalleryProps {
   content: SiteContent;
-  memories: MemoryPhoto[];
+  notes: MemoryNote[];
   onNext: () => void;
 }
 
-interface GalleryItem {
-  id: string;
-  imageUrl: string;
-  caption: string;
-  dateLabel: string;
-  isPlaceholder: boolean;
-}
+const ROMAN_NUMERALS = [
+  'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X',
+  'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX',
+];
 
-function TiltFrame({
-  item,
+function MemoryKeepsakeCard({
+  note,
   index,
-  onSelect,
+  onOpen,
 }: {
-  item: GalleryItem;
+  note: MemoryNote;
   index: number;
-  onSelect: () => void;
+  onOpen: () => void;
 }) {
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
-  const [imgFailed, setImgFailed] = useState(false);
+  const roman = ROMAN_NUMERALS[index] || String(index + 1);
 
-  const onMove = (e: MouseEvent<HTMLButtonElement>) => {
+  const handleMove = (e: MouseEvent<HTMLButtonElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const px = (e.clientX - rect.left) / rect.width - 0.5;
     const py = (e.clientY - rect.top) / rect.height - 0.5;
-    setTilt({ rx: -py * 10, ry: px * 10 });
+    setTilt({ rx: -py * 8, ry: px * 8 });
   };
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 18 }}
+      initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.6, delay: index * 0.08 }}
+      transition={{ duration: 0.58, delay: Math.min(index * 0.08, 0.48), ease: [0.16, 1, 0.3, 1] }}
       style={{ perspective: 1000 }}
-      className="w-full"
+      className="w-full h-full"
     >
       <button
         type="button"
-        onClick={onSelect}
-        onMouseMove={onMove}
+        onClick={onOpen}
+        onMouseMove={handleMove}
         onMouseLeave={() => setTilt({ rx: 0, ry: 0 })}
-        className="group w-full rounded-2xl p-2.5 royal-glass-elevated hover:border-[#D44D7E]/50 text-left transition-colors"
+        className="group relative w-full h-full min-h-[250px] rounded-3xl p-7 text-left flex flex-col justify-between royal-glass-elevated hover:border-[#D43D75]/55 transition-colors overflow-hidden"
         style={{
           transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) translateZ(0)`,
-          transition: 'transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 220ms ease',
+          transition: 'transform 170ms cubic-bezier(0.16, 1, 0.3, 1), border-color 220ms ease',
         }}
       >
-        <div className="relative w-full aspect-[3/4] rounded-xl overflow-hidden bg-[#F7DCE6]">
-          {!imgFailed ? (
-            <img
-              src={item.imageUrl}
-              alt={item.caption || 'Memory frame'}
-              referrerPolicy="no-referrer"
-              onError={() => setImgFailed(true)}
-              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-            />
-          ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#FDE7EF] to-[#F3C8D8]">
-              <Heart className="w-8 h-8 text-[#D44D7E]/70 mb-3" />
-              <span className="font-serif italic text-base text-[#3B1528]">
-                {item.caption || 'A cherished moment'}
-              </span>
-            </div>
-          )}
+        {/* Subtle blush corner sheen */}
+        <div
+          aria-hidden="true"
+          className="absolute -top-16 -right-16 w-40 h-40 rounded-full bg-gradient-to-br from-[#FFD4E5]/65 to-transparent pointer-events-none transition-transform duration-500 group-hover:scale-125"
+        />
 
-          {/* Crisp measured bottom scrim */}
-          <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#3B1528]/85 via-[#3B1528]/40 to-transparent pointer-events-none" />
-          <div className="absolute inset-x-0 bottom-0 p-4">
-            {item.dateLabel && (
-              <p className="text-[11px] text-[#FFD7E5] tracking-wide mb-1 truncate">
-                {item.dateLabel}
-              </p>
-            )}
-            {item.caption && (
-              <p className="font-serif italic text-base text-white leading-snug line-clamp-2">
-                {item.caption}
-              </p>
-            )}
-          </div>
+        <div className="relative flex items-center justify-between gap-3 w-full">
+          <span className="font-serif font-semibold text-sm tracking-[0.14em] text-[#D43D75]">
+            Memory {roman}
+          </span>
+          <Heart className="w-4 h-4 text-[#EC6495] transition-all duration-300 group-hover:fill-[#D43D75] group-hover:text-[#D43D75] group-hover:scale-110 shrink-0" />
+        </div>
+
+        <div className="relative my-5 space-y-3">
+          <h3 className="font-serif italic font-semibold text-2xl sm:text-[26px] text-[#351023] leading-[1.28]">
+            {note.title}
+          </h3>
+          <p className="text-sm text-[#6E3752] leading-relaxed line-clamp-3">
+            {note.message}
+          </p>
+        </div>
+
+        <div className="relative pt-4 border-t border-[#D43D75]/15 flex items-center justify-between gap-2 text-[11px] font-medium tracking-[0.06em] text-[#6E3752]">
+          <span className="truncate">{note.dateLabel || 'Kept by Benjamin'}</span>
+          <span className="text-[#D43D75] shrink-0 group-hover:translate-x-0.5 transition-transform">
+            Open note →
+          </span>
         </div>
       </button>
     </motion.div>
   );
 }
 
-export function Exp05Gallery({ content, memories, onNext }: Exp05GalleryProps) {
-  const hasRealPhotos = memories.length > 0;
-  const items: GalleryItem[] = hasRealPhotos
-    ? memories.map((m) => ({
-        id: m.id,
-        imageUrl: m.imageUrl,
-        caption: m.caption,
-        dateLabel: m.dateLabel,
-        isPlaceholder: false,
-      }))
-    : PLACEHOLDER_GALLERY_FRAMES.map((p) => ({
-        ...p,
-        isPlaceholder: true,
-      }));
-
+export function Exp05Gallery({ content, notes, onNext }: Exp05GalleryProps) {
+  const hasRealNotes = notes.length > 0;
+  const items = hasRealNotes ? notes : PLACEHOLDER_MEMORY_NOTES;
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
-  const activeItem = activeIndex !== null ? items[activeIndex] : null;
+  const activeNote = activeIndex !== null ? items[activeIndex] : null;
   const showPrev = () => {
     if (activeIndex === null) return;
     setActiveIndex((activeIndex - 1 + items.length) % items.length);
@@ -130,31 +110,42 @@ export function Exp05Gallery({ content, memories, onNext }: Exp05GalleryProps) {
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.65 }}
-        className="text-center max-w-2xl mb-8"
+        className="text-center max-w-2xl mb-10"
       >
-        <p className="text-xs text-[#D44D7E] tracking-[0.14em] mb-2 font-semibold">
-          Experience 05 · Benjamin’s Favorite View
+        <p className="text-xs text-[#D43D75] tracking-[0.16em] mb-2.5 font-semibold uppercase">
+          Experience 05 · Benjamin’s Keepsakes
         </p>
-        <h2 className="font-serif font-semibold text-4xl sm:text-5xl text-[#3B1528] mb-3">
+        <h2 className="font-serif font-semibold text-4xl sm:text-5xl md:text-[56px] text-[#351023] leading-[1.06] mb-3.5">
           {content.exp05Title}
         </h2>
-        <p className="text-sm text-[#5E2E46] leading-relaxed">
+        <div className="editorial-rule max-w-[160px] mx-auto mb-4">
+          <Sparkles className="w-3.5 h-3.5 text-[#D43D75]" />
+        </div>
+        <p className="text-sm sm:text-base text-[#6E3752] leading-relaxed">
           {content.exp05Subtitle}
         </p>
-        {!hasRealPhotos && (
-          <p className="text-xs text-[#D44D7E] mt-2">
-            Showing curated placeholder frames until real photos are added from /admin.
+        {!hasRealNotes && (
+          <p className="text-xs text-[#D43D75] mt-2.5 font-medium">
+            Sample “Remember when…” notes shown — replace them with your real memories in /admin.
           </p>
         )}
       </motion.div>
 
-      <div className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-9">
-        {items.map((item, idx) => (
-          <TiltFrame
-            key={item.id}
-            item={item}
+      <div
+        className={`w-full grid gap-5 sm:gap-6 mb-10 ${
+          items.length === 1
+            ? 'grid-cols-1 max-w-xl'
+            : items.length === 2
+            ? 'grid-cols-1 md:grid-cols-2 max-w-4xl'
+            : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
+        }`}
+      >
+        {items.map((note, idx) => (
+          <MemoryKeepsakeCard
+            key={note.id}
+            note={note}
             index={idx}
-            onSelect={() => setActiveIndex(idx)}
+            onOpen={() => setActiveIndex(idx)}
           />
         ))}
       </div>
@@ -168,83 +159,86 @@ export function Exp05Gallery({ content, memories, onNext }: Exp05GalleryProps) {
         <ArrowRight className="w-4 h-4" />
       </button>
 
-      {/* Lightbox Viewer */}
+      {/* Keepsake Note Reader Modal */}
       <AnimatePresence>
-        {activeItem && activeIndex !== null && (
+        {activeNote && activeIndex !== null && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             role="dialog"
             aria-modal="true"
-            aria-label="Full screen memory viewer"
-            className="fixed inset-0 z-50 bg-[#3B1528]/90 flex items-center justify-center p-4 sm:p-8"
+            aria-label="Remember when keepsake note"
+            className="fixed inset-0 z-50 bg-[#351023]/75 flex items-center justify-center p-4 sm:p-8"
             onClick={() => setActiveIndex(null)}
           >
-            <button
-              type="button"
-              onClick={() => setActiveIndex(null)}
-              aria-label="Close photo viewer"
-              className="absolute top-5 right-5 w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            {items.length > 1 && (
-              <>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    showPrev();
-                  }}
-                  aria-label="Previous memory"
-                  className="absolute left-4 sm:left-8 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors"
-                >
-                  <ChevronLeft className="w-5 h-5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    showNext();
-                  }}
-                  aria-label="Next memory"
-                  className="absolute right-4 sm:right-8 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors"
-                >
-                  <ChevronRight className="w-5 h-5" />
-                </button>
-              </>
-            )}
-
-            <motion.figure
-              key={activeItem.id}
-              initial={{ opacity: 0, scale: 0.94 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={{ duration: 0.3 }}
+            <motion.article
+              key={activeNote.id}
+              initial={{ opacity: 0, scale: 0.94, y: 18 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }}
               onClick={(e) => e.stopPropagation()}
-              className="max-w-xl w-full flex flex-col items-center gap-4"
+              className="letter-paper relative w-full max-w-xl rounded-3xl p-8 sm:p-11 flex flex-col gap-5"
             >
-              <img
-                src={activeItem.imageUrl}
-                alt={activeItem.caption || 'Memory photo'}
-                referrerPolicy="no-referrer"
-                className="max-h-[72vh] w-auto rounded-2xl border-2 border-white/40 shadow-2xl object-contain"
-              />
-              <figcaption className="text-center">
-                {activeItem.dateLabel && (
-                  <p className="text-xs text-[#FFD7E5] mb-1 tabular-nums">
-                    {activeItem.dateLabel} · {activeIndex + 1} / {items.length}
-                  </p>
+              <button
+                type="button"
+                onClick={() => setActiveIndex(null)}
+                aria-label="Close memory note"
+                className="absolute top-5 right-5 w-9 h-9 rounded-full bg-[#FCE6EE] hover:bg-[#F7D1DF] flex items-center justify-center text-[#6E3752] transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              <div className="flex items-center gap-2.5 text-xs font-semibold tracking-[0.12em] text-[#D43D75] pr-10">
+                <span>Memory {ROMAN_NUMERALS[activeIndex] || activeIndex + 1}</span>
+                {activeNote.dateLabel && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-[#6E3752] font-medium">{activeNote.dateLabel}</span>
+                  </>
                 )}
-                {activeItem.caption && (
-                  <p className="font-serif italic text-xl text-white">
-                    {activeItem.caption}
-                  </p>
+              </div>
+
+              <h3 className="font-serif italic font-semibold text-3xl sm:text-4xl text-[#351023] leading-[1.2]">
+                {activeNote.title}
+              </h3>
+
+              <div className="editorial-rule max-w-[140px]">
+                <Heart className="w-3.5 h-3.5 text-[#D43D75] fill-[#D43D75]" />
+              </div>
+
+              <p className="font-serif italic text-xl sm:text-2xl text-[#4A1C33] leading-[1.75] whitespace-pre-wrap">
+                {activeNote.message}
+              </p>
+
+              <div className="pt-5 mt-2 border-t border-[#D43D75]/20 flex items-center justify-between gap-4">
+                <span className="text-xs text-[#6E3752] tabular-nums">
+                  {activeIndex + 1} of {items.length}
+                </span>
+
+                {items.length > 1 && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={showPrev}
+                      aria-label="Previous memory"
+                      className="pink-outline-btn w-9 h-9 rounded-full flex items-center justify-center"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={showNext}
+                      aria-label="Next memory"
+                      className="pink-outline-btn w-9 h-9 rounded-full flex items-center justify-center"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
                 )}
-              </figcaption>
-            </motion.figure>
+              </div>
+            </motion.article>
           </motion.div>
         )}
       </AnimatePresence>

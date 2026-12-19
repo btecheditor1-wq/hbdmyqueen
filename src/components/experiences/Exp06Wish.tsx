@@ -25,15 +25,18 @@ export function Exp06Wish({
         transition={{ duration: 0.65 }}
         className="max-w-xl"
       >
-        <p className="text-xs text-[#D44D7E] tracking-[0.14em] mb-2 font-semibold">
+        <p className="text-xs text-[#D43D75] tracking-[0.16em] mb-2 font-semibold uppercase">
           Experience 06 · Make a Wish
         </p>
-        <h2 className="font-serif font-semibold text-4xl sm:text-5xl text-[#3B1528]">
+        <h2 className="font-serif font-semibold text-4xl sm:text-5xl md:text-[54px] text-[#351023]">
           {content.exp06Title}
         </h2>
+        <div className="editorial-rule max-w-[140px] mx-auto mt-3">
+          <Sparkles className="w-3.5 h-3.5 text-[#D43D75]" />
+        </div>
       </motion.div>
 
-      {/* Open window for the 3D pink birthday cake & candles */}
+      {/* Open window for the 3D macaron-pink birthday cake & glowing candles */}
       <div className="h-56 sm:h-72 pointer-events-none" aria-hidden="true" />
 
       <div className="w-full max-w-2xl">
@@ -45,9 +48,9 @@ export function Exp06Wish({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.5 }}
-              className="royal-glass-elevated rounded-3xl p-6 sm:p-8 flex flex-col items-center gap-5"
+              className="royal-glass-elevated rounded-3xl p-7 sm:p-9 flex flex-col items-center gap-5"
             >
-              <p className="font-serif italic text-xl sm:text-2xl text-[#3B1528]">
+              <p className="font-serif italic text-xl sm:text-2xl text-[#351023]">
                 {content.exp06Prompt}
               </p>
               <button
@@ -65,12 +68,12 @@ export function Exp06Wish({
               initial={{ opacity: 0, y: 18, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-              className="royal-glass-elevated rounded-3xl p-7 sm:p-9 flex flex-col items-center gap-6"
+              className="royal-glass-elevated rounded-3xl p-8 sm:p-10 flex flex-col items-center gap-6"
             >
-              <p className="text-xs text-[#D44D7E] tracking-[0.14em] font-semibold">
+              <p className="text-xs text-[#D43D75] tracking-[0.16em] font-semibold uppercase">
                 Wish Sent Into the Pink Sky
               </p>
-              <p className="font-serif italic text-xl sm:text-2xl md:text-3xl text-[#3B1528] leading-[1.5]">
+              <p className="font-serif italic text-xl sm:text-2xl md:text-3xl text-[#351023] leading-[1.5]">
                 “{content.exp06RevealMessage}”
               </p>
               <div className="flex flex-wrap items-center justify-center gap-3.5">

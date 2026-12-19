@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { motion } from 'framer-motion';
-import { Heart, Lock } from 'lucide-react';
+import { Heart, Lock, Sparkles } from 'lucide-react';
 import type { SiteContent } from '../../types/birthday';
 
 interface OpeningScreenProps {
@@ -30,7 +30,7 @@ export function OpeningScreen({ content, revealing, onUnlock }: OpeningScreenPro
     if (!cleaned) {
       setErrorMsg('Go on, smile and type his name first to unlock your surprise.');
     } else if (nextAttempts >= 2) {
-      setErrorMsg('So close! Hint: It starts with "B" and rhymes with "gentleman" — Benjamin.');
+      setErrorMsg('So close! Hint: It starts with "B" and ends with "jamin" — Benjamin.');
     } else {
       setErrorMsg('Hmm, not quite! Think of the guy who loves seeing you smile the most.');
     }
@@ -38,31 +38,35 @@ export function OpeningScreen({ content, revealing, onUnlock }: OpeningScreenPro
 
   return (
     <div className="w-full max-w-xl mx-auto flex flex-col items-center justify-center text-center min-h-[70vh] px-2">
-      {/* Space for the floating 3D pink crystal heart */}
+      {/* Open air framing the floating 3D ruby-rose crystal heart */}
       <div className="h-36 sm:h-44 pointer-events-none" aria-hidden="true" />
 
       <motion.div
         key={shakeKey}
-        initial={{ opacity: 0, y: 16 }}
+        initial={{ opacity: 0, y: 18 }}
         animate={{
           opacity: revealing ? 0 : 1,
           y: revealing ? -18 : 0,
           x: shakeKey > 0 ? [0, -8, 8, -5, 5, 0] : 0,
         }}
-        transition={{ duration: shakeKey > 0 ? 0.42 : 0.7, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full royal-glass-elevated rounded-3xl p-7 sm:p-10 flex flex-col items-center"
+        transition={{ duration: shakeKey > 0 ? 0.42 : 0.72, ease: [0.16, 1, 0.3, 1] }}
+        className="w-full royal-glass-elevated rounded-3xl p-8 sm:p-11 flex flex-col items-center"
       >
-        <div className="w-11 h-11 rounded-full bg-[#FBE2EC] border border-[#E86F96]/35 flex items-center justify-center mb-4">
-          <Lock className="w-4 h-4 text-[#D44D7E]" />
+        <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#FFF0F6] to-[#FBD5E5] border border-[#D43D75]/30 shadow-inner flex items-center justify-center mb-4">
+          <Lock className="w-4.5 h-4.5 text-[#D43D75]" />
         </div>
 
-        <p className="font-serif italic text-lg sm:text-xl text-[#703E56] mb-2">
+        <p className="font-serif italic text-lg sm:text-xl text-[#6E3752] mb-2">
           {content.openingLine1}
         </p>
 
-        <h1 className="font-serif font-semibold text-3xl sm:text-4xl md:text-5xl text-[#3B1528] leading-[1.12] mb-6">
+        <h1 className="font-serif font-semibold text-3xl sm:text-4xl md:text-[46px] text-[#351023] leading-[1.1] mb-3.5">
           {content.openingLine2}
         </h1>
+
+        <div className="editorial-rule w-36 mb-6">
+          <Sparkles className="w-3.5 h-3.5 text-[#D43D75]" />
+        </div>
 
         <form onSubmit={handleSubmit} className="w-full max-w-sm flex flex-col items-center gap-3.5">
           <label htmlFor="boyfriend-name" className="sr-only">
@@ -78,11 +82,11 @@ export function OpeningScreen({ content, revealing, onUnlock }: OpeningScreenPro
               if (errorMsg) setErrorMsg(null);
             }}
             placeholder="Type his name here…"
-            className="pink-input w-full rounded-full px-5 py-3.5 text-center text-sm sm:text-base font-medium"
+            className="pink-input w-full rounded-full px-6 py-3.5 text-center text-sm sm:text-base font-medium"
           />
 
           {errorMsg && (
-            <p role="alert" className="text-xs sm:text-sm text-[#BE3869] leading-relaxed px-2">
+            <p role="alert" className="text-xs sm:text-sm text-[#B8285C] leading-relaxed px-2 font-medium">
               {errorMsg}
             </p>
           )}
@@ -97,34 +101,34 @@ export function OpeningScreen({ content, revealing, onUnlock }: OpeningScreenPro
         </form>
       </motion.div>
 
-      {/* Joyful Reveal Overlay when she enters Benjamin */}
+      {/* Joyful Couture Reveal Overlay when she enters Benjamin */}
       {revealing && (
         <motion.div
           initial={{ opacity: 0, scale: 0.92 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 0.72, ease: [0.16, 1, 0.3, 1] }}
           className="fixed inset-0 z-40 flex flex-col items-center justify-center pointer-events-none px-6 text-center"
           style={{
             background:
-              'radial-gradient(circle at center, rgba(255,244,248,0.96) 0%, rgba(248,214,226,0.96) 100%)',
+              'radial-gradient(circle at center, rgba(255,248,251,0.97) 0%, rgba(248,208,224,0.96) 100%)',
           }}
         >
           <motion.div
-            initial={{ scale: 0.5, opacity: 0 }}
+            initial={{ scale: 0.45, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ type: 'spring', stiffness: 200, damping: 14 }}
-            className="w-16 h-16 rounded-full bg-[#FBE0EA] border border-[#D44D7E]/35 flex items-center justify-center mb-5"
+            className="w-20 h-20 rounded-full bg-gradient-to-br from-[#FFF1F6] to-[#F9CEE0] border border-[#D43D75]/35 shadow-lg flex items-center justify-center mb-6"
           >
-            <Heart className="w-8 h-8 text-[#D44D7E] fill-[#D44D7E]" />
+            <Heart className="w-9 h-9 text-[#D43D75] fill-[#D43D75]" />
           </motion.div>
-          <p className="font-serif italic text-xl sm:text-3xl text-[#703E56] mb-2">
+          <p className="font-serif italic text-xl sm:text-3xl text-[#6E3752] mb-2">
             You got it right, my Queen
           </p>
-          <h2 className="font-serif font-semibold text-4xl sm:text-6xl md:text-7xl text-[#3B1528] leading-[1.1] max-w-3xl mb-3">
+          <h2 className="font-serif font-semibold text-4xl sm:text-6xl md:text-7xl leading-[1.08] max-w-3xl mb-4 rose-gold-text">
             Benjamin did this all for you, {content.recipientName}
           </h2>
-          <p className="text-sm sm:text-base text-[#703E56]">
+          <p className="text-sm sm:text-base text-[#6E3752]">
             Get ready to smile at every single step…
           </p>
         </motion.div>

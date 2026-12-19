@@ -19,23 +19,27 @@ export function Exp07Finale({ content, onFireworkPulse, onNext }: Exp07FinalePro
         transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
         className="royal-glass-elevated rounded-3xl p-8 sm:p-12 md:p-14 w-full flex flex-col items-center"
       >
-        <p className="text-xs text-[#D44D7E] tracking-[0.14em] mb-4 font-semibold">
+        <p className="text-xs text-[#D43D75] tracking-[0.16em] mb-3.5 font-semibold uppercase">
           Experience 07 · The Grand Finale From Benjamin
         </p>
 
-        <h2 className="font-serif font-semibold text-4xl sm:text-5xl md:text-6xl text-[#3B1528] leading-[1.08] mb-5">
+        <h2 className="font-serif font-semibold text-4xl sm:text-5xl md:text-6xl text-[#351023] leading-[1.06] mb-4">
           {content.exp07Headline}
         </h2>
 
-        <p className="text-sm sm:text-base md:text-lg text-[#5E2E46] leading-[1.85] max-w-2xl mb-7">
+        <div className="editorial-rule w-40 mb-5">
+          <Sparkles className="w-3.5 h-3.5 text-[#D43D75]" />
+        </div>
+
+        <p className="text-sm sm:text-base md:text-lg text-[#54223B] leading-[1.85] max-w-2xl mb-7">
           {content.exp07Message}
         </p>
 
         <div className="flex items-center justify-center gap-3 mb-9">
-          <span className="font-serif italic font-semibold text-3xl sm:text-4xl text-[#D44D7E]">
+          <span className="font-serif italic font-semibold text-3xl sm:text-4xl rose-gold-text">
             {content.exp07Closing}
           </span>
-          <Heart className="w-6 h-6 text-[#D44D7E] fill-[#D44D7E] shrink-0" />
+          <Heart className="w-6 h-6 text-[#D43D75] fill-[#D43D75] shrink-0" />
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-3.5">
@@ -44,7 +48,7 @@ export function Exp07Finale({ content, onFireworkPulse, onNext }: Exp07FinalePro
             onClick={onFireworkPulse}
             className="pink-outline-btn inline-flex items-center gap-2 px-6 py-3.5 rounded-full text-xs font-semibold whitespace-nowrap"
           >
-            <Sparkles className="w-4 h-4 text-[#D44D7E]" />
+            <Sparkles className="w-4 h-4 text-[#D43D75]" />
             <span>Launch More Fireworks</span>
           </button>
           <button

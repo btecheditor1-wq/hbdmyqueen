@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Sparkles } from 'lucide-react';
 import type { SiteContent } from '../../types/birthday';
 
 interface Exp01UniverseProps {
@@ -14,15 +14,18 @@ export function Exp01Universe({ content, onNext }: Exp01UniverseProps) {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
-        className="md:col-span-6 royal-glass-elevated rounded-3xl p-7 sm:p-10 mt-52 md:mt-0"
+        className="md:col-span-6 royal-glass-elevated rounded-3xl p-8 sm:p-11 mt-52 md:mt-0"
       >
-        <p className="text-xs text-[#D44D7E] tracking-[0.14em] mb-3 font-semibold">
+        <p className="text-xs text-[#D43D75] tracking-[0.16em] mb-3 font-semibold uppercase">
           Experience 01 · From Benjamin
         </p>
-        <h2 className="font-serif font-semibold text-4xl sm:text-5xl text-[#3B1528] leading-[1.08] mb-5">
+        <h2 className="font-serif font-semibold text-4xl sm:text-5xl md:text-[54px] text-[#351023] leading-[1.06] mb-4">
           {content.exp01Title}
         </h2>
-        <p className="font-serif italic text-xl sm:text-2xl text-[#5E2E46] leading-[1.65] mb-8">
+        <div className="editorial-rule max-w-[140px] mb-5">
+          <Sparkles className="w-3.5 h-3.5 text-[#D43D75]" />
+        </div>
+        <p className="font-serif italic text-xl sm:text-2xl text-[#4E2036] leading-[1.68] mb-8">
           “{content.exp01Message}”
         </p>
 

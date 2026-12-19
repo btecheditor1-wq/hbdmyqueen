@@ -1,11 +1,11 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
+  BookHeart,
   Check,
   ExternalLink,
   Eye,
   Heart,
-  ImagePlus,
   Link2,
   Lock,
   LogOut,
@@ -18,43 +18,42 @@ import {
   ShieldAlert,
   Star,
   Trash2,
-  Upload,
 } from 'lucide-react';
-import { resolveCloudinaryConfig, uploadToCloudinary } from '../../lib/cloudinary';
 import {
-  addMemoryPhoto,
+  addMemoryNote,
   auth,
   checkIsAdminUser,
-  deleteMemoryPhoto,
+  deleteMemoryNote,
   deleteRating,
-  fetchMemories,
-  fetchRatings,
+  fetchMemoryNotes,
   fetchSiteContent,
   fetchVisitCount,
+  formatFriendlyError,
   saveSiteContent,
   signInAdminWithGoogle,
   signOutAdmin,
-  updateMemoryPhoto,
+  subscribeToRatings,
+  updateMemoryNote,
 } from '../../lib/firebase';
 import {
   DEFAULT_SITE_CONTENT,
-  type MemoryPhoto,
+  type MemoryNote,
   type RatingSubmission,
   type SiteContent,
 } from '../../types/birthday';
 
-type AdminTab = 'overview' | 'copy' | 'letter' | 'gallery' | 'media' | 'reviews';
+type AdminTab = 'overview' | 'copy' | 'letter' | 'memories' | 'music' | 'reviews';
 
 interface AdminPanelProps {
   onContentSaved: (content: SiteContent) => void;
-  onMemoriesChanged: (memories: MemoryPhoto[]) => void;
+  onMemoryNotesChanged: (notes: MemoryNote[]) => void;
   onOpenPreview: () => void;
   onReturnPublic: () => void;
 }
 
 export function AdminPanel({
   onContentSaved,
-  onMemoriesChanged,
+  onMemoryNotesChanged,
   onOpenPreview,
   onReturnPublic,
 }: AdminPanelProps) {
@@ -66,8 +65,9 @@ export function AdminPanel({
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [draft, setDraft] = useState<SiteContent>({ ...DEFAULT_SITE_CONTENT });
-  const [memories, setMemories] = useState<MemoryPhoto[]>([]);
+  const [memoryNotes, setMemoryNotes] = useState<MemoryNote[]>([]);
   const [ratings, setRatings] = useState<RatingSubmission[]>([]);
+  const [ratingsError, setRatingsError] = useState<string | null>(null);
   const [visitCount, setVisitCount] = useState<number | null>(null);
 
   const [dataLoading, setDataLoading] = useState(false);
@@ -75,12 +75,12 @@ export function AdminPanel({
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  const [newPhotoUrl, setNewPhotoUrl] = useState('');
-  const [newPhotoCaption, setNewPhotoCaption] = useState('');
-  const [newPhotoDate, setNewPhotoDate] = useState('');
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
-  const [uploadingAudio, setUploadingAudio] = useState(false);
-  const [editingMemoryId, setEditingMemoryId] = useState<string | null>(null);
+  // "Remember when..." memory note form state
+  const [noteTitle, setNoteTitle] = useState('');
+  const [noteDateLabel, setNoteDateLabel] = useState('');
+  const [noteMessage, setNoteMessage] = useState('');
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [savingNote, setSavingNote] = useState(false);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
@@ -96,30 +96,48 @@ export function AdminPanel({
     return unsub;
   }, []);
 
+  const showNotice = (type: 'ok' | 'err', text: string) => {
+    setNotice({ type, text });
+    window.setTimeout(() => {
+      setNotice((prev) => (prev?.text === text ? null : prev));
+    }, 6500);
+  };
+
+  // Use Promise.allSettled so one failing query NEVER blocks the rest of the panel!
   const loadAdminData = async () => {
     setDataLoading(true);
-    setNotice(null);
-    try {
-      const [contentRes, memRes, ratingRes, countRes] = await Promise.all([
-        fetchSiteContent(),
-        fetchMemories(),
-        fetchRatings(),
-        fetchVisitCount(),
-      ]);
-      setDraft(contentRes);
-      setMemories(memRes);
-      setRatings(ratingRes);
-      setVisitCount(countRes);
-      onContentSaved(contentRes);
-      onMemoriesChanged(memRes);
-    } catch (err) {
-      setNotice({
-        type: 'err',
-        text: err instanceof Error ? err.message : 'Unable to load dashboard data.',
-      });
-    } finally {
-      setDataLoading(false);
+    const errors: string[] = [];
+
+    const [contentRes, notesRes, countRes] = await Promise.allSettled([
+      fetchSiteContent(),
+      fetchMemoryNotes(),
+      fetchVisitCount(),
+    ]);
+
+    if (contentRes.status === 'fulfilled') {
+      setDraft(contentRes.value);
+      onContentSaved(contentRes.value);
+    } else {
+      errors.push(`Settings: ${formatFriendlyError(contentRes.reason)}`);
     }
+
+    if (notesRes.status === 'fulfilled') {
+      setMemoryNotes(notesRes.value);
+      onMemoryNotesChanged(notesRes.value);
+    } else {
+      errors.push(`Memories: ${formatFriendlyError(notesRes.reason)}`);
+    }
+
+    if (countRes.status === 'fulfilled') {
+      setVisitCount(countRes.value);
+    } else {
+      setVisitCount(null);
+    }
+
+    if (errors.length > 0) {
+      showNotice('err', errors.join(' · '));
+    }
+    setDataLoading(false);
   };
 
   useEffect(() => {
@@ -129,12 +147,25 @@ export function AdminPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authReady, user?.uid, isAdmin]);
 
-  const showNotice = (type: 'ok' | 'err', text: string) => {
-    setNotice({ type, text });
-    window.setTimeout(() => {
-      setNotice((prev) => (prev?.text === text ? null : prev));
-    }, 5500);
-  };
+  // Real-time live listener for reviews so submitted ratings appear instantly!
+  useEffect(() => {
+    if (!authReady || !user || !isAdmin) {
+      setRatings([]);
+      return;
+    }
+    setRatingsError(null);
+    const unsub = subscribeToRatings(
+      (items) => {
+        setRatings(items);
+        setRatingsError(null);
+      },
+      (err) => {
+        setRatingsError(formatFriendlyError(err, 'Could not stream live reviews.'));
+      }
+    );
+    return () => unsub();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authReady, user?.uid, isAdmin]);
 
   const handleGoogleLogin = async () => {
     setAuthError(null);
@@ -149,7 +180,7 @@ export function AdminPanel({
         );
       }
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Sign-in cancelled or failed.');
+      setAuthError(formatFriendlyError(err, 'Sign-in cancelled or failed.'));
     } finally {
       setAuthLoading(false);
     }
@@ -164,7 +195,7 @@ export function AdminPanel({
       onContentSaved(payload);
       showNotice('ok', 'Saved! The live birthday experience is now updated.');
     } catch (err) {
-      showNotice('err', err instanceof Error ? err.message : 'Failed to save changes.');
+      showNotice('err', formatFriendlyError(err, 'Failed to save changes.'));
     } finally {
       setSaving(false);
     }
@@ -177,109 +208,63 @@ export function AdminPanel({
     window.setTimeout(() => setCopiedLink(false), 2400);
   };
 
-  const cloudinaryConfig = resolveCloudinaryConfig({
-    cloudName: draft.cloudinaryCloudName,
-    uploadPreset: draft.cloudinaryUploadPreset,
-  });
-
-  const handlePhotoFileUpload = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (!cloudinaryConfig) {
-      showNotice(
-        'err',
-        'Cloudinary is not configured yet. Add your Cloud Name and Unsigned Upload Preset in Music & Uploads, or paste an HTTPS image URL directly.'
-      );
-      return;
-    }
-    setUploadingPhoto(true);
-    try {
-      const secureUrl = await uploadToCloudinary(file, 'image', cloudinaryConfig);
-      setNewPhotoUrl(secureUrl);
-      showNotice('ok', 'Photo uploaded to Cloudinary. Add a caption and click Add to Gallery.');
-    } catch (err) {
-      showNotice('err', err instanceof Error ? err.message : 'Photo upload failed.');
-    } finally {
-      setUploadingPhoto(false);
-    }
+  const resetNoteForm = () => {
+    setEditingNoteId(null);
+    setNoteTitle('');
+    setNoteDateLabel('');
+    setNoteMessage('');
   };
 
-  const handleAudioFileUpload = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (!cloudinaryConfig) {
-      showNotice(
-        'err',
-        'Cloudinary is not configured yet. Add your Cloud Name and Unsigned Upload Preset first, or paste a direct HTTPS MP3 link.'
-      );
-      return;
-    }
-    setUploadingAudio(true);
-    try {
-      const secureUrl = await uploadToCloudinary(file, 'video', cloudinaryConfig);
-      setDraft((prev) => ({
-        ...prev,
-        musicUrl: secureUrl,
-        musicTitle: file.name.replace(/\.[^.]+$/, '').slice(0, 80),
-        musicEnabled: true,
-      }));
-      showNotice('ok', 'Audio uploaded to Cloudinary. Click Save Changes to publish.');
-    } catch (err) {
-      showNotice('err', err instanceof Error ? err.message : 'Audio upload failed.');
-    } finally {
-      setUploadingAudio(false);
-    }
-  };
-
-  const handleAddOrUpdatePhoto = async (e: FormEvent) => {
+  const handleSaveMemoryNote = async (e: FormEvent) => {
     e.preventDefault();
-    const url = newPhotoUrl.trim();
-    if (!url.startsWith('https://')) {
-      showNotice('err', 'Please provide a valid https:// image URL or upload via Cloudinary.');
+    const trimmedTitle = noteTitle.trim();
+    const trimmedMsg = noteMessage.trim();
+    if (!trimmedTitle || !trimmedMsg) {
+      showNotice('err', 'Please write both a "Remember when..." title and the memory story.');
       return;
     }
+
+    setSavingNote(true);
     try {
-      if (editingMemoryId) {
-        const existing = memories.find((m) => m.id === editingMemoryId);
-        await updateMemoryPhoto(editingMemoryId, {
-          imageUrl: url,
-          caption: newPhotoCaption,
-          dateLabel: newPhotoDate,
-          order: existing?.order ?? memories.length,
+      if (editingNoteId) {
+        const existing = memoryNotes.find((m) => m.id === editingNoteId);
+        await updateMemoryNote(editingNoteId, {
+          title: trimmedTitle,
+          dateLabel: noteDateLabel.trim(),
+          message: trimmedMsg,
+          order: existing?.order ?? memoryNotes.length,
         });
-        showNotice('ok', 'Memory photo updated.');
+        showNotice('ok', 'Memory note updated.');
       } else {
-        await addMemoryPhoto({
-          imageUrl: url,
-          caption: newPhotoCaption,
-          dateLabel: newPhotoDate,
-          order: memories.length,
+        await addMemoryNote({
+          title: trimmedTitle,
+          dateLabel: noteDateLabel.trim(),
+          message: trimmedMsg,
+          order: memoryNotes.length,
         });
-        showNotice('ok', 'Memory added. Placeholders on the public gallery are now replaced.');
+        showNotice('ok', 'Memory added! Sample placeholders are now replaced.');
       }
-      setNewPhotoUrl('');
-      setNewPhotoCaption('');
-      setNewPhotoDate('');
-      setEditingMemoryId(null);
-      const updated = await fetchMemories();
-      setMemories(updated);
-      onMemoriesChanged(updated);
+      resetNoteForm();
+      const updated = await fetchMemoryNotes();
+      setMemoryNotes(updated);
+      onMemoryNotesChanged(updated);
     } catch (err) {
-      showNotice('err', err instanceof Error ? err.message : 'Could not save photo.');
+      showNotice('err', formatFriendlyError(err, 'Could not save memory note.'));
+    } finally {
+      setSavingNote(false);
     }
   };
 
-  const handleDeleteMemory = async (id: string) => {
+  const handleDeleteMemoryNote = async (id: string) => {
     try {
-      await deleteMemoryPhoto(id);
-      const updated = memories.filter((m) => m.id !== id);
-      setMemories(updated);
-      onMemoriesChanged(updated);
-      showNotice('ok', 'Photo deleted from gallery.');
+      await deleteMemoryNote(id);
+      const updated = memoryNotes.filter((m) => m.id !== id);
+      setMemoryNotes(updated);
+      onMemoryNotesChanged(updated);
+      if (editingNoteId === id) resetNoteForm();
+      showNotice('ok', 'Memory note deleted.');
     } catch (err) {
-      showNotice('err', err instanceof Error ? err.message : 'Could not delete photo.');
+      showNotice('err', formatFriendlyError(err, 'Could not delete memory note.'));
     }
   };
 
@@ -289,24 +274,20 @@ export function AdminPanel({
       setRatings((prev) => prev.filter((r) => r.id !== id));
       showNotice('ok', 'Review removed.');
     } catch (err) {
-      showNotice('err', err instanceof Error ? err.message : 'Could not delete review.');
+      showNotice('err', formatFriendlyError(err, 'Could not delete review.'));
     }
   };
 
   const handleResetDefaults = () => {
-    setDraft({
-      ...DEFAULT_SITE_CONTENT,
-      cloudinaryCloudName: draft.cloudinaryCloudName,
-      cloudinaryUploadPreset: draft.cloudinaryUploadPreset,
-    });
-    showNotice('ok', 'Loaded default pink & Benjamin birthday messages. Click Save Changes to apply.');
+    setDraft({ ...DEFAULT_SITE_CONTENT });
+    showNotice('ok', 'Loaded default pink & Benjamin birthday copy. Click Save Changes to publish.');
   };
 
   const addReminderCard = () => {
     if (draft.exp02Cards.length >= 10) return;
     setDraft((prev) => ({
       ...prev,
-      exp02Cards: [...prev.exp02Cards, 'A new gentle reminder from Benjamin.'],
+      exp02Cards: [...prev.exp02Cards, 'A new sweet reminder from Benjamin.'],
     }));
   };
 
@@ -333,7 +314,7 @@ export function AdminPanel({
   if (!authReady) {
     return (
       <div className="relative z-10 min-h-screen flex items-center justify-center p-6">
-        <p className="text-sm text-[#703E56]">Checking private access...</p>
+        <p className="text-sm text-[#6E3752]">Checking private access…</p>
       </div>
     );
   }
@@ -342,25 +323,25 @@ export function AdminPanel({
     return (
       <div className="relative z-10 min-h-screen flex flex-col items-center justify-center p-6">
         <div className="royal-glass-elevated max-w-md w-full rounded-3xl p-8 sm:p-10 text-center">
-          <div className="w-12 h-12 rounded-full bg-[#FBE2EC] border border-[#D44D7E]/30 flex items-center justify-center mx-auto mb-5">
+          <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#FFF0F6] to-[#FBD2E3] border border-[#D43D75]/30 flex items-center justify-center mx-auto mb-5">
             {user && !isAdmin ? (
-              <ShieldAlert className="w-5 h-5 text-[#BE3869]" />
+              <ShieldAlert className="w-5 h-5 text-[#B8285C]" />
             ) : (
-              <Lock className="w-5 h-5 text-[#D44D7E]" />
+              <Lock className="w-5 h-5 text-[#D43D75]" />
             )}
           </div>
 
-          <h1 className="font-serif font-semibold text-3xl sm:text-4xl text-[#3B1528] mb-2">
+          <h1 className="font-serif font-semibold text-3xl sm:text-4xl text-[#351023] mb-2">
             Private Control Room
           </h1>
-          <p className="text-sm text-[#5E2E46] leading-relaxed mb-7">
+          <p className="text-sm text-[#54223B] leading-relaxed mb-7">
             {user && !isAdmin
               ? 'This account is not authorized to edit ASMAT’s birthday experience.'
-              : 'Sign in with your authorized Google account to manage the personal letter, memories, messages, music, and reviews.'}
+              : 'Sign in with your authorized Google account to manage the personal letter, “Remember when…” notes, messages, music, and reviews.'}
           </p>
 
           {authError && (
-            <p role="alert" className="text-xs text-[#BE3869] mb-5 leading-relaxed font-medium">
+            <p role="alert" className="text-xs text-[#B8285C] mb-5 leading-relaxed font-medium">
               {authError}
             </p>
           )}
@@ -410,19 +391,19 @@ export function AdminPanel({
     { id: 'overview', label: 'Overview', icon: Heart },
     { id: 'letter', label: 'Personal Letter', icon: Mail },
     { id: 'copy', label: 'Messages', icon: Save },
-    { id: 'gallery', label: 'Memory Gallery', icon: ImagePlus },
-    { id: 'media', label: 'Music & Uploads', icon: Music },
-    { id: 'reviews', label: 'Reviews', icon: Star },
+    { id: 'memories', label: 'Remember When…', icon: BookHeart },
+    { id: 'music', label: 'Music', icon: Music },
+    { id: 'reviews', label: `Reviews (${ratings.length})`, icon: Star },
   ];
 
   return (
-    <div className="relative z-10 min-h-screen w-full bg-[#FBEBF0]/95 flex flex-col">
-      <header className="w-full border-b border-[#D44D7E]/20 bg-[#FFF7FA]/90 px-5 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
+    <div className="relative z-10 min-h-screen w-full bg-[#FBE9F0]/95 flex flex-col">
+      <header className="w-full border-b border-[#D43D75]/20 bg-[#FFF9FB]/92 px-5 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
-          <h1 className="font-serif font-semibold text-2xl text-[#3B1528] whitespace-nowrap">
+          <h1 className="font-serif font-semibold text-2xl text-[#351023] whitespace-nowrap">
             Benjamin’s Control Room
           </h1>
-          <span className="text-xs text-[#703E56] truncate hidden sm:inline">
+          <span className="text-xs text-[#6E3752] truncate hidden sm:inline">
             {user.email}
           </span>
         </div>
@@ -473,13 +454,17 @@ export function AdminPanel({
               : 'bg-[#FDE8EE] border-[#E87A9E] text-[#9E2756]'
           }`}
         >
-          {notice.type === 'ok' ? <Check className="w-3.5 h-3.5 shrink-0" /> : <ShieldAlert className="w-3.5 h-3.5 shrink-0" />}
+          {notice.type === 'ok' ? (
+            <Check className="w-3.5 h-3.5 shrink-0" />
+          ) : (
+            <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+          )}
           <span>{notice.text}</span>
         </div>
       )}
 
       <div className="flex-1 w-full max-w-6xl mx-auto px-5 sm:px-8 py-7 flex flex-col lg:flex-row gap-7">
-        <nav className="lg:w-56 shrink-0 flex lg:flex-col gap-1.5 overflow-x-auto pb-2 lg:pb-0">
+        <nav className="lg:w-60 shrink-0 flex lg:flex-col gap-1.5 overflow-x-auto pb-2 lg:pb-0">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -490,8 +475,8 @@ export function AdminPanel({
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 text-left ${
                   active
-                    ? 'bg-[#D44D7E] text-white shadow-sm'
-                    : 'text-[#703E56] hover:text-[#3B1528] hover:bg-white/65'
+                    ? 'bg-gradient-to-r from-[#E6558B] to-[#C42D66] text-white shadow-sm'
+                    : 'text-[#6E3752] hover:text-[#351023] hover:bg-white/70'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -499,11 +484,11 @@ export function AdminPanel({
               </button>
             );
           })}
-          <div className="hidden lg:block pt-5 mt-5 border-t border-[#D44D7E]/15">
+          <div className="hidden lg:block pt-5 mt-5 border-t border-[#D43D75]/15">
             <button
               type="button"
               onClick={onReturnPublic}
-              className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-[#703E56] hover:text-[#D44D7E] transition-colors"
+              className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-[#6E3752] hover:text-[#D43D75] transition-colors"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>Open Live Site</span>
@@ -513,46 +498,48 @@ export function AdminPanel({
 
         <div className="flex-1 min-w-0">
           {dataLoading ? (
-            <div className="royal-glass rounded-2xl p-10 text-center text-sm text-[#703E56]">
-              Loading saved content...
+            <div className="royal-glass rounded-2xl p-10 text-center text-sm text-[#6E3752]">
+              Loading saved content…
             </div>
           ) : (
             <>
               {activeTab === 'overview' && (
                 <div className="space-y-6">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div className="royal-glass-elevated rounded-2xl p-5">
-                      <p className="text-xs text-[#703E56] mb-1">Total Visits</p>
-                      <p className="font-serif font-semibold text-4xl text-[#D44D7E] tabular-nums">
+                    <div className="royal-glass-elevated rounded-2xl p-6">
+                      <p className="text-xs text-[#6E3752] mb-1">Total Visits</p>
+                      <p className="font-serif font-semibold text-4xl text-[#D43D75] tabular-nums">
                         {visitCount === null ? '—' : visitCount}
                       </p>
                     </div>
-                    <div className="royal-glass-elevated rounded-2xl p-5">
-                      <p className="text-xs text-[#703E56] mb-1">Memory Photos</p>
-                      <p className="font-serif font-semibold text-4xl text-[#3B1528] tabular-nums">
-                        {memories.length}
+                    <div className="royal-glass-elevated rounded-2xl p-6">
+                      <p className="text-xs text-[#6E3752] mb-1">Remember When Notes</p>
+                      <p className="font-serif font-semibold text-4xl text-[#351023] tabular-nums">
+                        {memoryNotes.length}
                       </p>
-                      <p className="text-[11px] text-[#703E56] mt-1">
-                        {memories.length === 0 ? 'Showing placeholders' : 'Live in gallery'}
+                      <p className="text-[11px] text-[#6E3752] mt-1">
+                        {memoryNotes.length === 0 ? 'Showing sample notes' : 'Live on Experience 05'}
                       </p>
                     </div>
-                    <div className="royal-glass-elevated rounded-2xl p-5">
-                      <p className="text-xs text-[#703E56] mb-1">Average Rating</p>
-                      <p className="font-serif font-semibold text-4xl text-[#D44D7E] tabular-nums">
+                    <div className="royal-glass-elevated rounded-2xl p-6">
+                      <p className="text-xs text-[#6E3752] mb-1">Average Rating</p>
+                      <p className="font-serif font-semibold text-4xl text-[#D43D75] tabular-nums">
                         {averageRating}
                       </p>
-                      <p className="text-[11px] text-[#703E56] mt-1 tabular-nums">
-                        {ratings.length} submitted review{ratings.length === 1 ? '' : 's'}
+                      <p className="text-[11px] text-[#6E3752] mt-1 tabular-nums">
+                        {ratings.length} live review{ratings.length === 1 ? '' : 's'}
                       </p>
                     </div>
                   </div>
 
-                  <div className="royal-glass-elevated rounded-2xl p-6 space-y-5">
-                    <div className="flex items-center justify-between gap-4">
+                  <div className="royal-glass-elevated rounded-2xl p-6 sm:p-7 space-y-5">
+                    <div className="flex items-center justify-between gap-4 flex-wrap">
                       <div>
-                        <h2 className="font-serif font-semibold text-2xl text-[#3B1528]">Checklist Before Sharing</h2>
-                        <p className="text-xs text-[#703E56] mt-1">
-                          Unlock secret is set to <strong className="text-[#D44D7E]">Benjamin</strong> (case-insensitive).
+                        <h2 className="font-serif font-semibold text-2xl text-[#351023]">
+                          Checklist Before Sharing
+                        </h2>
+                        <p className="text-xs text-[#6E3752] mt-1">
+                          Unlock secret is set to <strong className="text-[#D43D75]">Benjamin</strong> (case-insensitive).
                         </p>
                       </div>
                       <button
@@ -565,35 +552,39 @@ export function AdminPanel({
                       </button>
                     </div>
 
-                    <div className="divide-y divide-[#D44D7E]/15 text-sm">
+                    <div className="divide-y divide-[#D43D75]/15 text-sm">
                       <div className="py-3 flex items-center justify-between gap-4">
-                        <span className="text-[#3B1528]">Personal Love Letter</span>
-                        <span className="text-xs font-semibold text-[#D44D7E]">
+                        <span className="text-[#351023]">Personal Love Letter</span>
+                        <span className="text-xs font-semibold text-[#D43D75]">
                           {draft.exp04IsPlaceholder || !draft.exp04LetterBody.trim()
                             ? 'Placeholder active'
                             : 'Custom letter saved'}
                         </span>
                       </div>
                       <div className="py-3 flex items-center justify-between gap-4">
-                        <span className="text-[#3B1528]">Photo Gallery</span>
-                        <span className="text-xs font-semibold text-[#D44D7E] tabular-nums">
-                          {memories.length === 0 ? '4 placeholders' : `${memories.length} custom photos`}
+                        <span className="text-[#351023]">“Remember When…” Memories</span>
+                        <span className="text-xs font-semibold text-[#D43D75] tabular-nums">
+                          {memoryNotes.length === 0
+                            ? '3 sample notes'
+                            : `${memoryNotes.length} custom note${memoryNotes.length === 1 ? '' : 's'}`}
                         </span>
                       </div>
                       <div className="py-3 flex items-center justify-between gap-4">
-                        <span className="text-[#3B1528]">Background Music</span>
-                        <span className="text-xs font-semibold text-[#D44D7E]">
+                        <span className="text-[#351023]">Background Music</span>
+                        <span className="text-xs font-semibold text-[#D43D75]">
                           {!draft.musicEnabled
                             ? 'Disabled'
                             : draft.musicUrl
-                            ? 'Custom track'
-                            : 'Blush Rose Nocturne'}
+                            ? 'Custom HTTPS audio'
+                            : draft.musicTitle || 'Blush Rose Nocturne'}
                         </span>
                       </div>
                       <div className="py-3 flex items-center justify-between gap-4">
-                        <span className="text-[#3B1528]">Cloudinary Uploads</span>
-                        <span className="text-xs font-semibold text-[#D44D7E]">
-                          {cloudinaryConfig ? 'Configured' : 'Not configured (HTTPS URL ready)'}
+                        <span className="text-[#351023]">Live Reviews Feed</span>
+                        <span className="text-xs font-semibold text-[#D43D75] tabular-nums">
+                          {ratingsError
+                            ? 'Check permissions'
+                            : `Connected · ${ratings.length} saved`}
                         </span>
                       </div>
                     </div>
@@ -622,19 +613,33 @@ export function AdminPanel({
               {activeTab === 'letter' && (
                 <div className="royal-glass-elevated rounded-2xl p-6 sm:p-8 space-y-5">
                   <div>
-                    <h2 className="font-serif font-semibold text-3xl text-[#3B1528]">Experience 04 · Personal Letter</h2>
-                    <p className="text-xs text-[#703E56] mt-1">
-                      Reveals behind the pink wax seal. Leave blank to keep the temporary placeholder.
+                    <h2 className="font-serif font-semibold text-3xl text-[#351023]">
+                      Experience 04 · Personal Letter
+                    </h2>
+                    <p className="text-xs text-[#6E3752] mt-1">
+                      Unfolds behind the pink wax seal. Leave blank to keep the temporary placeholder.
                     </p>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <Field label="Section Title" value={draft.exp04Title} onChange={(v) => setDraft({ ...draft, exp04Title: v })} maxLength={100} />
-                    <Field label="Salutation" value={draft.exp04Salutation} onChange={(v) => setDraft({ ...draft, exp04Salutation: v })} maxLength={120} />
+                    <Field
+                      label="Section Title"
+                      value={draft.exp04Title}
+                      onChange={(v) => setDraft({ ...draft, exp04Title: v })}
+                      maxLength={100}
+                    />
+                    <Field
+                      label="Salutation"
+                      value={draft.exp04Salutation}
+                      onChange={(v) => setDraft({ ...draft, exp04Salutation: v })}
+                      maxLength={120}
+                    />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#3B1528] mb-2">Your Heartfelt Letter</label>
+                    <label className="block text-xs font-medium text-[#351023] mb-2">
+                      Your Heartfelt Letter
+                    </label>
                     <textarea
                       rows={10}
                       maxLength={6000}
@@ -646,26 +651,36 @@ export function AdminPanel({
                           exp04IsPlaceholder: e.target.value.trim().length === 0,
                         })
                       }
-                      placeholder="Write the exact words you want Asmat to read behind the wax seal..."
+                      placeholder="Write the exact words you want Asmat to read behind the wax seal…"
                       className="pink-input w-full rounded-xl px-4 py-3 text-sm leading-relaxed resize-y"
                     />
-                    <div className="flex justify-between text-[11px] text-[#703E56] mt-1.5">
+                    <div className="flex justify-between text-[11px] text-[#6E3752] mt-1.5">
                       <span>Line breaks are preserved on the stationery.</span>
                       <span className="tabular-nums">{draft.exp04LetterBody.length} / 6000</span>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <Field label="Closing Line" value={draft.exp04Closing} onChange={(v) => setDraft({ ...draft, exp04Closing: v })} maxLength={120} />
-                    <Field label="Signed By" value={draft.exp04SenderName} onChange={(v) => setDraft({ ...draft, exp04SenderName: v })} maxLength={100} />
+                    <Field
+                      label="Closing Line"
+                      value={draft.exp04Closing}
+                      onChange={(v) => setDraft({ ...draft, exp04Closing: v })}
+                      maxLength={120}
+                    />
+                    <Field
+                      label="Signed By"
+                      value={draft.exp04SenderName}
+                      onChange={(v) => setDraft({ ...draft, exp04SenderName: v })}
+                      maxLength={100}
+                    />
                   </div>
 
-                  <label className="flex items-center gap-2.5 text-xs text-[#5E2E46] cursor-pointer">
+                  <label className="flex items-center gap-2.5 text-xs text-[#54223B] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={draft.exp04IsPlaceholder}
                       onChange={(e) => setDraft({ ...draft, exp04IsPlaceholder: e.target.checked })}
-                      className="accent-[#D44D7E]"
+                      className="accent-[#D43D75]"
                     />
                     <span>Show temporary placeholder text instead of my draft</span>
                   </label>
@@ -726,7 +741,7 @@ export function AdminPanel({
                         <button
                           type="button"
                           onClick={addReminderCard}
-                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D44D7E] hover:underline pt-1"
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D43D75] hover:underline pt-1"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>Add reminder card</span>
@@ -738,6 +753,11 @@ export function AdminPanel({
                   <SectionCard title="Experience 03 · Gift Reveal Message">
                     <Field label="Title" value={draft.exp03Title} onChange={(v) => setDraft({ ...draft, exp03Title: v })} maxLength={100} />
                     <TextAreaField label="Reveal Message" value={draft.exp03Message} onChange={(v) => setDraft({ ...draft, exp03Message: v })} maxLength={1000} rows={3} />
+                  </SectionCard>
+
+                  <SectionCard title="Experience 05 · Remember When Heading">
+                    <Field label="Section Title" value={draft.exp05Title} onChange={(v) => setDraft({ ...draft, exp05Title: v })} maxLength={100} />
+                    <Field label="Subtitle" value={draft.exp05Subtitle} onChange={(v) => setDraft({ ...draft, exp05Subtitle: v })} maxLength={300} />
                   </SectionCard>
 
                   <SectionCard title="Experience 06 · Make a Wish">
@@ -760,74 +780,58 @@ export function AdminPanel({
                 </div>
               )}
 
-              {activeTab === 'gallery' && (
+              {activeTab === 'memories' && (
                 <div className="space-y-6">
-                  <div className="royal-glass-elevated rounded-2xl p-6 space-y-4">
-                    <h2 className="font-serif font-semibold text-3xl text-[#3B1528]">Experience 05 · Memory Gallery</h2>
-                    <p className="text-xs text-[#703E56]">
-                      Upload photos via Cloudinary (if configured) or paste any direct HTTPS image URL. Real photos automatically replace the placeholder frames.
-                    </p>
+                  <div className="royal-glass-elevated rounded-2xl p-6 sm:p-8 space-y-5">
+                    <div>
+                      <h2 className="font-serif font-semibold text-3xl text-[#351023]">
+                        Experience 05 · “Remember When…” Notes
+                      </h2>
+                      <p className="text-xs text-[#6E3752] mt-1">
+                        Write your favorite moments, jokes, and stories together. As soon as you add one real memory note, it replaces the sample placeholders automatically.
+                      </p>
+                    </div>
 
-                    <form onSubmit={handleAddOrUpdatePhoto} className="space-y-4 pt-2">
-                      <div className="flex flex-wrap items-center gap-3">
-                        <label className="pink-outline-btn inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold cursor-pointer">
-                          <Upload className="w-3.5 h-3.5 text-[#D44D7E]" />
-                          <span>{uploadingPhoto ? 'Uploading…' : 'Upload Photo File'}</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            className="sr-only"
-                            disabled={uploadingPhoto}
-                            onChange={(e) => void handlePhotoFileUpload(e)}
-                          />
-                        </label>
-                        {!cloudinaryConfig && (
-                          <span className="text-[11px] text-[#703E56]">
-                            Configure Cloudinary in Music & Uploads for file uploads, or paste an HTTPS URL below.
-                          </span>
-                        )}
-                      </div>
-
+                    <form onSubmit={handleSaveMemoryNote} className="space-y-4">
                       <Field
-                        label="Image HTTPS URL"
-                        value={newPhotoUrl}
-                        onChange={setNewPhotoUrl}
-                        maxLength={2000}
-                        placeholder="https://res.cloudinary.com/..."
+                        label="Prompt / Title"
+                        value={noteTitle}
+                        onChange={setNoteTitle}
+                        maxLength={120}
+                        placeholder="Remember when we stayed up laughing until midnight?"
                       />
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <Field
-                          label="Caption (optional)"
-                          value={newPhotoCaption}
-                          onChange={setNewPhotoCaption}
-                          maxLength={280}
-                          placeholder="A moment Benjamin will always treasure."
-                        />
-                        <Field
-                          label="Date or Label (optional)"
-                          value={newPhotoDate}
-                          onChange={setNewPhotoDate}
-                          maxLength={80}
-                          placeholder="Summer 2026"
-                        />
-                      </div>
+                      <Field
+                        label="Date or Little Tag (optional)"
+                        value={noteDateLabel}
+                        onChange={setNoteDateLabel}
+                        maxLength={80}
+                        placeholder="Our favorite night · Summer 2026"
+                      />
+                      <TextAreaField
+                        label="The Memory Story"
+                        value={noteMessage}
+                        onChange={setNoteMessage}
+                        maxLength={800}
+                        rows={4}
+                        placeholder="Write every sweet little detail that will make her blush and smile…"
+                      />
 
-                      <div className="flex gap-3">
+                      <div className="flex flex-wrap gap-3">
                         <button
                           type="submit"
-                          className="rosegold-btn px-5 py-2.5 rounded-full text-xs font-semibold"
+                          disabled={savingNote}
+                          className="rosegold-btn px-6 py-2.5 rounded-full text-xs font-semibold disabled:opacity-60"
                         >
-                          {editingMemoryId ? 'Update Photo' : 'Add to Gallery'}
+                          {savingNote
+                            ? 'Saving…'
+                            : editingNoteId
+                            ? 'Update Memory Note'
+                            : 'Add Memory Note'}
                         </button>
-                        {editingMemoryId && (
+                        {editingNoteId && (
                           <button
                             type="button"
-                            onClick={() => {
-                              setEditingMemoryId(null);
-                              setNewPhotoUrl('');
-                              setNewPhotoCaption('');
-                              setNewPhotoDate('');
-                            }}
+                            onClick={resetNoteForm}
                             className="pink-outline-btn px-4 py-2.5 rounded-full text-xs font-medium"
                           >
                             Cancel
@@ -837,51 +841,56 @@ export function AdminPanel({
                     </form>
                   </div>
 
-                  {memories.length === 0 ? (
-                    <div className="royal-glass rounded-2xl p-8 text-center text-sm text-[#703E56]">
-                      No custom photos uploaded yet. The gallery currently displays the 4 curated placeholder frames.
+                  {memoryNotes.length === 0 ? (
+                    <div className="royal-glass rounded-2xl p-8 text-center text-sm text-[#6E3752]">
+                      No custom “Remember when…” notes yet. Experience 05 currently displays 3 sample cards until you add your first memory above.
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {memories.map((m) => (
-                        <div key={m.id} className="royal-glass-elevated rounded-2xl overflow-hidden flex flex-col">
-                          <img
-                            src={m.imageUrl}
-                            alt={m.caption || 'Uploaded memory'}
-                            referrerPolicy="no-referrer"
-                            className="w-full aspect-[4/3] object-cover bg-[#F7DCE6]"
-                          />
-                          <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-                            <div>
-                              {m.dateLabel && (
-                                <p className="text-[11px] font-semibold text-[#D44D7E] mb-1">{m.dateLabel}</p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {memoryNotes.map((note, idx) => (
+                        <div
+                          key={note.id}
+                          className="royal-glass-elevated rounded-2xl p-6 flex flex-col justify-between gap-4"
+                        >
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#D43D75]">
+                              <span>Memory {idx + 1}</span>
+                              {note.dateLabel && (
+                                <span className="text-[#6E3752] font-medium truncate">
+                                  {note.dateLabel}
+                                </span>
                               )}
-                              <p className="text-xs text-[#3B1528] line-clamp-2">
-                                {m.caption || 'No caption'}
-                              </p>
                             </div>
-                            <div className="flex items-center gap-2 pt-1">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingMemoryId(m.id);
-                                  setNewPhotoUrl(m.imageUrl);
-                                  setNewPhotoCaption(m.caption);
-                                  setNewPhotoDate(m.dateLabel);
-                                }}
-                                className="pink-outline-btn flex-1 py-1.5 rounded-lg text-xs font-medium"
-                              >
-                                Edit
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => void handleDeleteMemory(m.id)}
-                                className="pink-outline-btn p-1.5 rounded-lg text-[#BE3869]"
-                                aria-label="Delete photo"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
+                            <h3 className="font-serif italic font-semibold text-2xl text-[#351023] leading-snug">
+                              {note.title}
+                            </h3>
+                            <p className="text-xs text-[#54223B] leading-relaxed whitespace-pre-wrap line-clamp-4">
+                              {note.message}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2 pt-2 border-t border-[#D43D75]/15">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingNoteId(note.id);
+                                setNoteTitle(note.title);
+                                setNoteDateLabel(note.dateLabel);
+                                setNoteMessage(note.message);
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                              }}
+                              className="pink-outline-btn flex-1 py-2 rounded-lg text-xs font-medium"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteMemoryNote(note.id)}
+                              className="pink-outline-btn p-2 rounded-lg text-[#B8285C]"
+                              aria-label="Delete memory note"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
                           </div>
                         </div>
                       ))}
@@ -890,42 +899,27 @@ export function AdminPanel({
                 </div>
               )}
 
-              {activeTab === 'media' && (
+              {activeTab === 'music' && (
                 <div className="space-y-6">
-                  <SectionCard title="Background Music">
-                    <label className="flex items-center gap-2.5 text-sm text-[#3B1528] cursor-pointer">
+                  <SectionCard title="Background Soundtrack">
+                    <label className="flex items-center gap-2.5 text-sm text-[#351023] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={draft.musicEnabled}
                         onChange={(e) => setDraft({ ...draft, musicEnabled: e.target.checked })}
-                        className="accent-[#D44D7E] w-4 h-4"
+                        className="accent-[#D43D75] w-4 h-4"
                       />
                       <span>Enable background music toggle for ASMAT</span>
                     </label>
-
-                    <div className="flex flex-wrap items-center gap-3 pt-1">
-                      <label className="pink-outline-btn inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold cursor-pointer">
-                        <Upload className="w-3.5 h-3.5 text-[#D44D7E]" />
-                        <span>{uploadingAudio ? 'Uploading Audio…' : 'Upload Audio (MP3/M4A)'}</span>
-                        <input
-                          type="file"
-                          accept="audio/*"
-                          className="sr-only"
-                          disabled={uploadingAudio}
-                          onChange={(e) => void handleAudioFileUpload(e)}
-                        />
-                      </label>
-                      <span className="text-xs text-[#703E56]">
-                        Leave URL empty to play the built-in romantic music-box soundtrack.
-                      </span>
-                    </div>
-
+                    <p className="text-xs text-[#6E3752] leading-relaxed">
+                      Leave the audio URL blank to play the built-in romantic music-box melody (<strong>Blush Rose Nocturne</strong>), or paste any direct HTTPS MP3 link.
+                    </p>
                     <Field
-                      label="Custom Audio HTTPS URL (optional)"
+                      label="Direct Audio HTTPS URL (optional)"
                       value={draft.musicUrl}
                       onChange={(v) => setDraft({ ...draft, musicUrl: v })}
                       maxLength={1000}
-                      placeholder="https://res.cloudinary.com/.../song.mp3"
+                      placeholder="https://example.com/song.mp3"
                     />
                     <Field
                       label="Track Title"
@@ -933,27 +927,15 @@ export function AdminPanel({
                       onChange={(v) => setDraft({ ...draft, musicTitle: v })}
                       maxLength={120}
                     />
-                  </SectionCard>
-
-                  <SectionCard title="Cloudinary Upload Configuration (Optional)">
-                    <p className="text-xs text-[#703E56] leading-relaxed">
-                      To upload photos and audio files directly from your device, create a free unsigned upload preset in Cloudinary and enter your public Cloud Name and Preset below (or set <code className="text-[#D44D7E] font-medium">VITE_CLOUDINARY_CLOUD_NAME</code> and <code className="text-[#D44D7E] font-medium">VITE_CLOUDINARY_UPLOAD_PRESET</code>). Never enter secret API keys here.
-                    </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <Field
-                        label="Cloudinary Cloud Name"
-                        value={draft.cloudinaryCloudName}
-                        onChange={(v) => setDraft({ ...draft, cloudinaryCloudName: v })}
-                        maxLength={120}
-                        placeholder="e.g. your-cloud-name"
-                      />
-                      <Field
-                        label="Unsigned Upload Preset"
-                        value={draft.cloudinaryUploadPreset}
-                        onChange={(v) => setDraft({ ...draft, cloudinaryUploadPreset: v })}
-                        maxLength={120}
-                        placeholder="e.g. birthday_unsigned"
-                      />
+                    <div className="pt-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleSaveContent()}
+                        disabled={saving}
+                        className="rosegold-btn px-6 py-2.5 rounded-full text-xs font-semibold disabled:opacity-60"
+                      >
+                        {saving ? 'Saving…' : 'Save Music Settings'}
+                      </button>
                     </div>
                   </SectionCard>
                 </div>
@@ -961,39 +943,54 @@ export function AdminPanel({
 
               {activeTab === 'reviews' && (
                 <div className="space-y-4">
-                  <div className="royal-glass-elevated rounded-2xl p-6 flex items-center justify-between gap-4">
+                  <div className="royal-glass-elevated rounded-2xl p-6 flex items-center justify-between gap-4 flex-wrap">
                     <div>
-                      <h2 className="font-serif font-semibold text-3xl text-[#3B1528]">ASMAT’s Ratings & Feedback</h2>
-                      <p className="text-xs text-[#703E56] mt-1">
-                        Private submissions visible only to you.
+                      <h2 className="font-serif font-semibold text-3xl text-[#351023]">
+                        ASMAT’s Ratings & Feedback
+                      </h2>
+                      <p className="text-xs text-[#6E3752] mt-1">
+                        Updates live the moment a review is submitted. Visible only to you.
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="font-serif font-semibold text-3xl text-[#D44D7E] tabular-nums">{averageRating}</p>
-                      <p className="text-[11px] text-[#703E56] tabular-nums">
-                        {ratings.length} total
+                      <p className="font-serif font-semibold text-4xl text-[#D43D75] tabular-nums">
+                        {averageRating}
+                      </p>
+                      <p className="text-[11px] text-[#6E3752] tabular-nums">
+                        {ratings.length} total review{ratings.length === 1 ? '' : 's'}
                       </p>
                     </div>
                   </div>
 
+                  {ratingsError && (
+                    <div className="royal-glass rounded-2xl p-5 text-xs text-[#B8285C] font-medium">
+                      {ratingsError}
+                    </div>
+                  )}
+
                   {ratings.length === 0 ? (
-                    <div className="royal-glass rounded-2xl p-10 text-center text-sm text-[#703E56]">
-                      No ratings have been submitted yet. Once ASMAT finishes the journey and sends her review, it will appear here.
+                    <div className="royal-glass rounded-2xl p-10 text-center text-sm text-[#6E3752]">
+                      No ratings have been submitted yet. When ASMAT finishes the journey — or when you submit a test review in Preview mode — it appears right here automatically.
                     </div>
                   ) : (
                     ratings.map((r) => (
-                      <div key={r.id} className="royal-glass-elevated rounded-2xl p-6 flex flex-col gap-3">
+                      <div
+                        key={r.id}
+                        className="royal-glass-elevated rounded-2xl p-6 flex flex-col gap-3"
+                      >
                         <div className="flex items-center justify-between gap-4">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             {Array.from({ length: 5 }).map((_, i) => (
                               <Star
                                 key={i}
                                 className={`w-4 h-4 ${
-                                  i < r.stars ? 'text-[#D44D7E] fill-[#E86F96]' : 'text-[#D44D7E]/25'
+                                  i < r.stars
+                                    ? 'text-[#D43D75] fill-[#EC6495]'
+                                    : 'text-[#D43D75]/25'
                                 }`}
                               />
                             ))}
-                            <span className="text-xs text-[#703E56] ml-2 tabular-nums">
+                            <span className="text-xs text-[#6E3752] ml-2 tabular-nums">
                               {r.createdAt ? r.createdAt.toLocaleString() : 'Just now'}
                             </span>
                           </div>
@@ -1001,12 +998,12 @@ export function AdminPanel({
                             type="button"
                             onClick={() => void handleDeleteRating(r.id)}
                             aria-label="Delete review"
-                            className="p-1.5 rounded-lg text-[#703E56] hover:text-[#BE3869]"
+                            className="p-1.5 rounded-lg text-[#6E3752] hover:text-[#B8285C]"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
-                        <p className="font-serif italic text-xl text-[#3B1528] leading-relaxed">
+                        <p className="font-serif italic text-xl text-[#351023] leading-relaxed">
                           {r.feedback ? `“${r.feedback}”` : 'No written note provided.'}
                         </p>
                       </div>
@@ -1025,7 +1022,7 @@ export function AdminPanel({
 function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="royal-glass-elevated rounded-2xl p-6 space-y-4">
-      <h3 className="font-serif font-semibold text-2xl text-[#3B1528]">{title}</h3>
+      <h3 className="font-serif font-semibold text-2xl text-[#351023]">{title}</h3>
       {children}
     </div>
   );
@@ -1040,17 +1037,17 @@ function Field({
 }: {
   label: string;
   value: string;
-  onChange: (v: string) => void;
-  maxLength: number;
+  onChange: (val: string) => void;
+  maxLength?: number;
   placeholder?: string;
 }) {
   return (
     <div>
-      <label className="block text-xs font-medium text-[#3B1528] mb-1.5">{label}</label>
+      <label className="block text-xs font-medium text-[#351023] mb-1.5">{label}</label>
       <input
         type="text"
-        maxLength={maxLength}
         value={value}
+        maxLength={maxLength}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
         className="pink-input w-full rounded-xl px-3.5 py-2.5 text-sm"
@@ -1064,21 +1061,24 @@ function TextAreaField({
   value,
   onChange,
   maxLength,
-  rows,
+  rows = 3,
+  placeholder,
 }: {
   label: string;
   value: string;
-  onChange: (v: string) => void;
-  maxLength: number;
-  rows: number;
+  onChange: (val: string) => void;
+  maxLength?: number;
+  rows?: number;
+  placeholder?: string;
 }) {
   return (
     <div>
-      <label className="block text-xs font-medium text-[#3B1528] mb-1.5">{label}</label>
+      <label className="block text-xs font-medium text-[#351023] mb-1.5">{label}</label>
       <textarea
         rows={rows}
-        maxLength={maxLength}
         value={value}
+        maxLength={maxLength}
+        placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
         className="pink-input w-full rounded-xl px-3.5 py-2.5 text-sm leading-relaxed resize-y"
       />

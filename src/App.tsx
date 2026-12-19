@@ -17,7 +17,7 @@ import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { ExperienceShell } from './components/ui/ExperienceShell';
 import { romanticAudio } from './lib/audioEngine';
 import {
-  fetchMemories,
+  fetchMemoryNotes,
   fetchSiteContent,
   recordVisitEvent,
   testConnection,
@@ -26,7 +26,7 @@ import {
   DEFAULT_SITE_CONTENT,
   STEP_ORDER,
   type ExperienceStep,
-  type MemoryPhoto,
+  type MemoryNote,
   type SiteContent,
 } from './types/birthday';
 
@@ -44,7 +44,7 @@ export default function App() {
     typeof window !== 'undefined' ? getRouteFromPath(window.location.pathname) : 'experience'
   );
   const [content, setContent] = useState<SiteContent>({ ...DEFAULT_SITE_CONTENT });
-  const [memories, setMemories] = useState<MemoryPhoto[]>([]);
+  const [memoryNotes, setMemoryNotes] = useState<MemoryNote[]>([]);
   const [booting, setBooting] = useState(true);
 
   const [step, setStep] = useState<ExperienceStep>('opening');
@@ -80,13 +80,13 @@ export default function App() {
     async function init() {
       try {
         await testConnection();
-        const [loadedContent, loadedMemories] = await Promise.all([
+        const [loadedContent, loadedNotes] = await Promise.all([
           fetchSiteContent().catch(() => ({ ...DEFAULT_SITE_CONTENT })),
-          fetchMemories().catch(() => []),
+          fetchMemoryNotes().catch(() => []),
         ]);
         if (!cancelled) {
           setContent(loadedContent);
-          setMemories(loadedMemories);
+          setMemoryNotes(loadedNotes);
         }
       } finally {
         if (!cancelled) {
@@ -251,7 +251,7 @@ export default function App() {
         {route === 'admin' ? (
           <AdminPanel
             onContentSaved={(c) => setContent(c)}
-            onMemoriesChanged={(m) => setMemories(m)}
+            onMemoryNotesChanged={(n) => setMemoryNotes(n)}
             onOpenPreview={handleOpenPreview}
             onReturnPublic={() => navigate('experience')}
           />
@@ -318,7 +318,7 @@ export default function App() {
                 {step === 'exp05' && (
                   <Exp05Gallery
                     content={content}
-                    memories={memories}
+                    notes={memoryNotes}
                     onNext={handleGoNext}
                   />
                 )}

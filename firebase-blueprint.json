@@ -2,7 +2,7 @@
   "entities": {
     "SiteContent": {
       "title": "SiteContent",
-      "description": "Publicly readable birthday experience copy, messages, personal letter, music preferences, and optional public Cloudinary settings managed exclusively by verified admins.",
+      "description": "Publicly readable birthday experience copy, messages, personal letter, and music preferences managed exclusively by verified admins.",
       "type": "object",
       "properties": {
         "brandTitle": { "type": "string", "minLength": 1, "maxLength": 80 },
@@ -39,8 +39,6 @@
         "musicEnabled": { "type": "boolean" },
         "musicUrl": { "type": "string", "minLength": 0, "maxLength": 1000 },
         "musicTitle": { "type": "string", "minLength": 0, "maxLength": 120 },
-        "cloudinaryCloudName": { "type": "string", "minLength": 0, "maxLength": 120 },
-        "cloudinaryUploadPreset": { "type": "string", "minLength": 0, "maxLength": 120 },
         "isPublished": { "type": "boolean" },
         "updatedAt": { "type": "string", "format": "date-time" },
         "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
@@ -80,30 +78,28 @@
         "musicEnabled",
         "musicUrl",
         "musicTitle",
-        "cloudinaryCloudName",
-        "cloudinaryUploadPreset",
         "isPublished",
         "updatedAt",
         "updatedBy"
       ]
     },
-    "MemoryPhoto": {
-      "title": "MemoryPhoto",
-      "description": "A gallery photograph record shown in Experience 05, managed solely by verified admins.",
+    "MemoryNote": {
+      "title": "MemoryNote",
+      "description": "A written 'Remember when...' memory card created and edited by Benjamin in the Admin Control Room.",
       "type": "object",
       "properties": {
-        "imageUrl": { "type": "string", "minLength": 8, "maxLength": 2000, "pattern": "^(https://|/src/assets/).+" },
-        "caption": { "type": "string", "minLength": 0, "maxLength": 280 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 800 },
         "dateLabel": { "type": "string", "minLength": 0, "maxLength": 80 },
         "order": { "type": "number" },
         "createdAt": { "type": "string", "format": "date-time" },
         "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 }
       },
-      "required": ["imageUrl", "caption", "dateLabel", "order", "createdAt", "createdBy"]
+      "required": ["title", "message", "dateLabel", "order", "createdAt", "createdBy"]
     },
     "RatingSubmission": {
       "title": "RatingSubmission",
-      "description": "Private birthday review submitted by the recipient at the end of the journey; writable publicly with strict validation and readable only by admins.",
+      "description": "Private birthday review submitted by ASMAT at the end of the journey; writable publicly and readable only by admins.",
       "type": "object",
       "properties": {
         "stars": { "type": "number" },
@@ -140,9 +136,9 @@
       "schema": { "$ref": "SiteContent" },
       "description": "Singleton birthday site configuration at /siteContent/main."
     },
-    "/memories/{memoryId}": {
-      "schema": { "$ref": "MemoryPhoto" },
-      "description": "Gallery photographs displayed in Experience 05."
+    "/memoryNotes/{noteId}": {
+      "schema": { "$ref": "MemoryNote" },
+      "description": "Written 'Remember when...' memories displayed in Experience 05."
     },
     "/ratings/{ratingId}": {
       "schema": { "$ref": "RatingSubmission" },

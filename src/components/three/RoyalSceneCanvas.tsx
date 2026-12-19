@@ -34,16 +34,16 @@ interface FireworkBurst {
 }
 
 const STEP_BG_COLORS: Record<ExperienceStep, number> = {
-  opening: 0xfbebf0,
-  intro: 0xf9e1ea,
-  exp01: 0xf8dce7,
-  exp02: 0xfbe9ef,
-  exp03: 0xf7dae5,
-  exp04: 0xfcecf1,
-  exp05: 0xf9e4ec,
-  exp06: 0xf8dde8,
-  exp07: 0xf6d5e2,
-  rating: 0xfce9f0,
+  opening: 0xfae6ee,
+  intro: 0xf7dae6,
+  exp01: 0xf6d3e1,
+  exp02: 0xfae3ec,
+  exp03: 0xf5d0df,
+  exp04: 0xfce7ef,
+  exp05: 0xf8dce7,
+  exp06: 0xf6d4e2,
+  exp07: 0xf4ccdc,
+  rating: 0xfce5ee,
 };
 
 export function RoyalSceneCanvas({
@@ -126,8 +126,8 @@ export function RoyalSceneCanvas({
     renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xfbebf0);
-    scene.fog = new THREE.FogExp2(0xfbebf0, 0.022);
+    scene.background = new THREE.Color(0xfae6ee);
+    scene.fog = new THREE.FogExp2(0xfae6ee, 0.024);
 
     // Mandatory studio environment reflections (RoomEnvironment)
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
@@ -185,10 +185,10 @@ export function RoyalSceneCanvas({
     const activeBursts: FireworkBurst[] = [];
     const sparkSprite = createGlowSpriteTexture();
     const fireworkPalette = [
-      new THREE.Color(0xd44d7e),
-      new THREE.Color(0xb8336a),
-      new THREE.Color(0xe6884e),
-      new THREE.Color(0xf06595),
+      new THREE.Color(0xd43d75),
+      new THREE.Color(0xa82558),
+      new THREE.Color(0xe69a4e),
+      new THREE.Color(0xf272a2),
       new THREE.Color(0xffffff),
     ];
 
@@ -505,7 +505,7 @@ export function RoyalSceneCanvas({
           ? THREE.MathUtils.damp(giftRig.group.rotation.y, 0.22 + Math.sin(elapsed * 0.5) * 0.12, 2.5, dt)
           : elapsed * 0.35;
 
-        giftRig.lidGroup.position.y = 1.95 + op * 1.45;
+        giftRig.lidGroup.position.y = 1.98 + op * 1.48;
         giftRig.lidGroup.position.z = -op * 0.72;
         giftRig.lidGroup.rotation.x = -op * 0.62;
         giftRig.lidGroup.rotation.z = op * 0.12;

@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { ArrowRight, Heart } from 'lucide-react';
+import { ArrowRight, Heart, Sparkles } from 'lucide-react';
 import type { SiteContent } from '../../types/birthday';
 
 interface IntroScreenProps {
@@ -14,24 +14,28 @@ export function IntroScreen({ content, onNext }: IntroScreenProps) {
         initial={{ opacity: 0, x: -20 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-        className="md:col-span-6 royal-glass-elevated rounded-3xl p-7 sm:p-10 text-left order-2 md:order-1 mt-52 md:mt-0"
+        className="md:col-span-6 royal-glass-elevated rounded-3xl p-8 sm:p-11 text-left order-2 md:order-1 mt-52 md:mt-0"
       >
-        <p className="text-xs sm:text-sm text-[#D44D7E] tracking-[0.08em] mb-3 font-semibold">
+        <p className="text-xs sm:text-sm text-[#D43D75] tracking-[0.12em] mb-3 font-semibold uppercase">
           {content.introSubheadline}
         </p>
 
-        <h1 className="font-serif font-semibold text-4xl sm:text-5xl lg:text-6xl text-[#3B1528] leading-[1.06] mb-3">
+        <h1 className="font-serif font-semibold text-4xl sm:text-5xl lg:text-[58px] text-[#351023] leading-[1.04] mb-3">
           {content.introHeadline}
         </h1>
 
-        <div className="flex items-center gap-3 mb-6">
-          <span className="font-serif italic font-semibold text-4xl sm:text-5xl text-[#D44D7E] tracking-wide">
+        <div className="flex items-center gap-3 mb-5">
+          <span className="font-serif italic font-semibold text-4xl sm:text-5xl rose-gold-text tracking-wide">
             {content.recipientName}
           </span>
-          <Heart className="w-6 h-6 text-[#D44D7E] fill-[#D44D7E] shrink-0" />
+          <Heart className="w-6 h-6 text-[#D43D75] fill-[#D43D75] shrink-0" />
         </div>
 
-        <p className="text-sm sm:text-base text-[#5E2E46] leading-[1.85] mb-8 max-w-xl">
+        <div className="editorial-rule max-w-[140px] mb-5">
+          <Sparkles className="w-3.5 h-3.5 text-[#D43D75]" />
+        </div>
+
+        <p className="text-sm sm:text-base text-[#54223B] leading-[1.88] mb-8 max-w-xl">
           {content.introMessage}
         </p>
 
@@ -45,7 +49,7 @@ export function IntroScreen({ content, onNext }: IntroScreenProps) {
         </button>
       </motion.div>
 
-      {/* Open space framing the 3D pink birthday cake */}
+      {/* Open space framing the 3D macaron-pink birthday cake */}
       <div className="md:col-span-6 hidden md:block min-h-[420px]" aria-hidden="true" />
     </div>
   );

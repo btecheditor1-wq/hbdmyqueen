@@ -43,13 +43,6 @@ service cloud.firestore {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
-    function isValidImageUrl(url) {
-      return url is string &&
-        url.size() >= 8 &&
-        url.size() <= 2000 &&
-        (url.matches('^https://.+') || url.matches('^/src/assets/.+'));
-    }
-
     function isValidOptionalHttpsUrl(url) {
       return url is string &&
         url.size() <= 1000 &&
@@ -92,8 +85,6 @@ service cloud.firestore {
         'musicEnabled',
         'musicUrl',
         'musicTitle',
-        'cloudinaryCloudName',
-        'cloudinaryUploadPreset',
         'isPublished',
         'updatedAt',
         'updatedBy'
@@ -133,8 +124,6 @@ service cloud.firestore {
         'musicEnabled',
         'musicUrl',
         'musicTitle',
-        'cloudinaryCloudName',
-        'cloudinaryUploadPreset',
         'isPublished',
         'updatedAt',
         'updatedBy'
@@ -177,33 +166,31 @@ service cloud.firestore {
       data.musicEnabled is bool &&
       isValidOptionalHttpsUrl(data.musicUrl) &&
       isBoundedString(data.musicTitle, 0, 120) &&
-      isBoundedString(data.cloudinaryCloudName, 0, 120) &&
-      isBoundedString(data.cloudinaryUploadPreset, 0, 120) &&
       data.isPublished is bool &&
       data.updatedAt is timestamp &&
       isBoundedString(data.updatedBy, 1, 128) &&
       data.updatedBy == request.auth.uid;
     }
 
-    function isValidMemoryPhoto(data) {
+    function isValidMemoryNote(data) {
       return data.keys().hasAll([
-        'imageUrl',
-        'caption',
+        'title',
+        'message',
         'dateLabel',
         'order',
         'createdAt',
         'createdBy'
       ]) &&
       data.keys().hasOnly([
-        'imageUrl',
-        'caption',
+        'title',
+        'message',
         'dateLabel',
         'order',
         'createdAt',
         'createdBy'
       ]) &&
-      isValidImageUrl(data.imageUrl) &&
-      isBoundedString(data.caption, 0, 280) &&
+      isBoundedString(data.title, 1, 120) &&
+      isBoundedString(data.message, 1, 800) &&
       isBoundedString(data.dateLabel, 0, 80) &&
       data.order is int &&
       data.order >= 0 &&
@@ -256,22 +243,22 @@ service cloud.firestore {
       allow delete: if isValidId(contentId) && contentId == 'main' && isAdmin();
     }
 
-    // Publicly readable memory photos, admin-only mutations
-    match /memories/{memoryId} {
-      allow get: if isValidId(memoryId);
+    // Publicly readable "Remember when..." memory notes (query filters order >= 0)
+    match /memoryNotes/{noteId} {
+      allow get: if isValidId(noteId);
       allow list: if resource.data.order is int && resource.data.order >= 0;
-      allow create: if isValidId(memoryId) &&
+      allow create: if isValidId(noteId) &&
         isAdmin() &&
-        isValidMemoryPhoto(incoming()) &&
+        isValidMemoryNote(incoming()) &&
         incoming().createdBy == request.auth.uid &&
         incoming().createdAt == request.time;
-      allow update: if isValidId(memoryId) &&
+      allow update: if isValidId(noteId) &&
         isAdmin() &&
-        isValidMemoryPhoto(incoming()) &&
+        isValidMemoryNote(incoming()) &&
         incoming().createdBy == existing().createdBy &&
         incoming().createdAt == existing().createdAt &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['imageUrl', 'caption', 'dateLabel', 'order']);
-      allow delete: if isValidId(memoryId) && isAdmin();
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'message', 'dateLabel', 'order']);
+      allow delete: if isValidId(noteId) && isAdmin();
     }
 
     // Recipient ratings: public create-only, private admin reads/deletes

@@ -46,7 +46,7 @@ export function ExperienceShell({
         <button
           type="button"
           onClick={onReplay}
-          className="font-serif font-semibold text-lg sm:text-xl tracking-wide text-[#3B1528] hover:text-[#D44D7E] transition-colors whitespace-nowrap shrink-0"
+          className="font-serif font-semibold text-lg sm:text-xl tracking-wide text-[#351023] hover:text-[#D43D75] transition-colors whitespace-nowrap shrink-0"
         >
           {brandTitle}
         </button>
@@ -54,9 +54,9 @@ export function ExperienceShell({
         <div className="hidden md:flex items-center gap-3 text-xs text-[#703E56] whitespace-nowrap shrink-0">
           {currentStep !== 'opening' && (
             <>
-              <span className="tabular-nums font-semibold text-[#D44D7E]">{meta.num}</span>
+              <span className="tabular-nums font-semibold text-[#D43D75]">{meta.num}</span>
               <span aria-hidden="true">·</span>
-              <span className="font-medium text-[#3B1528]">{meta.label}</span>
+              <span className="font-medium text-[#351023]">{meta.label}</span>
               <span aria-hidden="true">·</span>
               <span className="tabular-nums">
                 {stepIndex + 1} / {STEP_ORDER.length}
@@ -66,7 +66,7 @@ export function ExperienceShell({
           {isPreview && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="text-[#D44D7E] font-semibold">Preview Mode</span>
+              <span className="text-[#D43D75] font-semibold">Preview Mode</span>
             </>
           )}
         </div>
@@ -111,9 +111,9 @@ export function ExperienceShell({
 
       {/* Neat blush footer & progress bar */}
       <footer className="w-full px-5 sm:px-8 pb-5 pt-2 flex flex-col gap-3">
-        <div className="w-full max-w-5xl mx-auto h-1 bg-[#EFC6D4] relative overflow-hidden rounded-full">
+        <div className="w-full max-w-5xl mx-auto h-1 bg-[#ECC2D2] relative overflow-hidden rounded-full">
           <div
-            className="absolute inset-y-0 left-0 bg-gradient-to-r from-[#EE769E] via-[#D44D7E] to-[#BE3869] transition-transform duration-500 ease-out origin-left rounded-full"
+            className="absolute inset-y-0 left-0 bg-gradient-to-r from-[#F27AA6] via-[#D43D75] to-[#A82558] transition-transform duration-500 ease-out origin-left rounded-full"
             style={{ width: '100%', transform: `scaleX(${progressPct / 100})` }}
           />
         </div>
@@ -150,12 +150,12 @@ export function ExperienceShell({
                   onClick={() => onJumpToStep(s)}
                   className={`rounded-full transition-all duration-300 ${
                     active
-                      ? 'w-6 h-1.5 bg-[#D44D7E]'
+                      ? 'w-7 h-1.5 bg-[#D43D75]'
                       : visited
-                      ? 'w-1.5 h-1.5 bg-[#E86F96] hover:bg-[#BE3869]'
+                      ? 'w-1.5 h-1.5 bg-[#EC6495] hover:bg-[#A82558]'
                       : locked
-                      ? 'w-1.5 h-1.5 bg-[#3B1528]/15 cursor-not-allowed'
-                      : 'w-1.5 h-1.5 bg-[#3B1528]/25 hover:bg-[#D44D7E]/70'
+                      ? 'w-1.5 h-1.5 bg-[#351023]/15 cursor-not-allowed'
+                      : 'w-1.5 h-1.5 bg-[#351023]/25 hover:bg-[#D43D75]/70'
                   }`}
                 />
               );

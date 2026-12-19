@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, Gift } from 'lucide-react';
+import { ArrowRight, Gift, Sparkles } from 'lucide-react';
 import type { SiteContent } from '../../types/birthday';
 
 interface Exp03GiftProps {
@@ -18,20 +18,23 @@ export function Exp03Gift({ content, giftOpened, onOpenGift, onNext }: Exp03Gift
         transition={{ duration: 0.65 }}
         className="max-w-xl"
       >
-        <p className="text-xs text-[#D44D7E] tracking-[0.14em] mb-2 font-semibold">
+        <p className="text-xs text-[#D43D75] tracking-[0.16em] mb-2 font-semibold uppercase">
           Experience 03 · Tied With Love
         </p>
-        <h2 className="font-serif font-semibold text-4xl sm:text-5xl text-[#3B1528]">
+        <h2 className="font-serif font-semibold text-4xl sm:text-5xl md:text-[54px] text-[#351023]">
           {content.exp03Title}
         </h2>
+        <div className="editorial-rule max-w-[140px] mx-auto mt-3">
+          <Sparkles className="w-3.5 h-3.5 text-[#D43D75]" />
+        </div>
       </motion.div>
 
-      {/* Transparent interactive hotspot over the 3D pink velvet gift box */}
+      {/* Interactive hotspot over the 3D hot-rose velvet gift box */}
       <button
         type="button"
         onClick={onOpenGift}
         aria-label={giftOpened ? 'Gift box is open' : 'Click to open your gift box'}
-        className="w-64 h-64 sm:w-76 sm:h-76 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D44D7E] bg-transparent"
+        className="w-64 h-64 sm:w-76 sm:h-76 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D43D75] bg-transparent"
       />
 
       <div className="w-full max-w-2xl">
@@ -43,9 +46,9 @@ export function Exp03Gift({ content, giftOpened, onOpenGift, onNext }: Exp03Gift
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.45 }}
-              className="royal-glass rounded-3xl p-6 flex flex-col items-center gap-4"
+              className="royal-glass-elevated rounded-3xl p-6 sm:p-7 flex flex-col items-center gap-4"
             >
-              <p className="text-sm text-[#5E2E46]">
+              <p className="text-sm text-[#54223B]">
                 Tap the pink ribboned box above or press the button to open Benjamin’s gift.
               </p>
               <button
@@ -63,9 +66,9 @@ export function Exp03Gift({ content, giftOpened, onOpenGift, onNext }: Exp03Gift
               initial={{ opacity: 0, y: 20, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-              className="royal-glass-elevated rounded-3xl p-7 sm:p-9 flex flex-col items-center gap-6"
+              className="royal-glass-elevated rounded-3xl p-8 sm:p-10 flex flex-col items-center gap-6"
             >
-              <p className="font-serif italic text-xl sm:text-2xl md:text-3xl text-[#3B1528] leading-[1.55]">
+              <p className="font-serif italic text-xl sm:text-2xl md:text-3xl text-[#351023] leading-[1.55]">
                 “{content.exp03Message}”
               </p>
               <button
