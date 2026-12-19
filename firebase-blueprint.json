@@ -1,0 +1,160 @@
+{
+  "entities": {
+    "SiteContent": {
+      "title": "SiteContent",
+      "description": "Publicly readable birthday experience copy, messages, personal letter, music preferences, and optional public Cloudinary settings managed exclusively by verified admins.",
+      "type": "object",
+      "properties": {
+        "brandTitle": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "recipientName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "openingLine1": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "openingLine2": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "openingButtonText": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "introHeadline": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "introSubheadline": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "introMessage": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "exp01Title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "exp01Message": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "exp02Title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "exp02Cards": { "type": "array", "description": "1 to 10 romantic reminder card messages." },
+        "exp03Title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "exp03Message": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "exp04Title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "exp04Salutation": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "exp04LetterBody": { "type": "string", "minLength": 0, "maxLength": 6000 },
+        "exp04Closing": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "exp04SenderName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "exp04IsPlaceholder": { "type": "boolean" },
+        "exp05Title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "exp05Subtitle": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "exp06Title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "exp06Prompt": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "exp06RevealMessage": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "exp07Headline": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "exp07Message": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "exp07Closing": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "ratingHeadline": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "ratingSubheadline": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "ratingThankYou": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "musicEnabled": { "type": "boolean" },
+        "musicUrl": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "musicTitle": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "cloudinaryCloudName": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "cloudinaryUploadPreset": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "isPublished": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "brandTitle",
+        "recipientName",
+        "openingLine1",
+        "openingLine2",
+        "openingButtonText",
+        "introHeadline",
+        "introSubheadline",
+        "introMessage",
+        "exp01Title",
+        "exp01Message",
+        "exp02Title",
+        "exp02Cards",
+        "exp03Title",
+        "exp03Message",
+        "exp04Title",
+        "exp04Salutation",
+        "exp04LetterBody",
+        "exp04Closing",
+        "exp04SenderName",
+        "exp04IsPlaceholder",
+        "exp05Title",
+        "exp05Subtitle",
+        "exp06Title",
+        "exp06Prompt",
+        "exp06RevealMessage",
+        "exp07Headline",
+        "exp07Message",
+        "exp07Closing",
+        "ratingHeadline",
+        "ratingSubheadline",
+        "ratingThankYou",
+        "musicEnabled",
+        "musicUrl",
+        "musicTitle",
+        "cloudinaryCloudName",
+        "cloudinaryUploadPreset",
+        "isPublished",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "MemoryPhoto": {
+      "title": "MemoryPhoto",
+      "description": "A gallery photograph record shown in Experience 05, managed solely by verified admins.",
+      "type": "object",
+      "properties": {
+        "imageUrl": { "type": "string", "minLength": 8, "maxLength": 2000, "pattern": "^(https://|/src/assets/).+" },
+        "caption": { "type": "string", "minLength": 0, "maxLength": 280 },
+        "dateLabel": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "order": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["imageUrl", "caption", "dateLabel", "order", "createdAt", "createdBy"]
+    },
+    "RatingSubmission": {
+      "title": "RatingSubmission",
+      "description": "Private birthday review submitted by the recipient at the end of the journey; writable publicly with strict validation and readable only by admins.",
+      "type": "object",
+      "properties": {
+        "stars": { "type": "number" },
+        "feedback": { "type": "string", "minLength": 0, "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["stars", "feedback", "createdAt"]
+    },
+    "VisitEvent": {
+      "title": "VisitEvent",
+      "description": "Anonymous page visit event for admin-only analytics counting.",
+      "type": "object",
+      "properties": {
+        "device": { "type": "string", "enum": ["mobile", "tablet", "desktop"] },
+        "isPreview": { "type": "boolean" },
+        "visitedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["device", "isPreview", "visitedAt"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized admin UID registry.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "addedAt": { "type": "string", "format": "date-time" },
+        "addedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["email", "addedAt", "addedBy"]
+    }
+  },
+  "firestore": {
+    "/siteContent/{contentId}": {
+      "schema": { "$ref": "SiteContent" },
+      "description": "Singleton birthday site configuration at /siteContent/main."
+    },
+    "/memories/{memoryId}": {
+      "schema": { "$ref": "MemoryPhoto" },
+      "description": "Gallery photographs displayed in Experience 05."
+    },
+    "/ratings/{ratingId}": {
+      "schema": { "$ref": "RatingSubmission" },
+      "description": "Submitted birthday ratings and feedback (private to admin)."
+    },
+    "/visitEvents/{eventId}": {
+      "schema": { "$ref": "VisitEvent" },
+      "description": "Anonymous visit pings counted in the admin control room."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "AdminMember" },
+      "description": "Authorized administrator accounts."
+    }
+  }
+}

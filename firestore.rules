@@ -1,0 +1,311 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'btecheditor1@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidImageUrl(url) {
+      return url is string &&
+        url.size() >= 8 &&
+        url.size() <= 2000 &&
+        (url.matches('^https://.+') || url.matches('^/src/assets/.+'));
+    }
+
+    function isValidOptionalHttpsUrl(url) {
+      return url is string &&
+        url.size() <= 1000 &&
+        (url.size() == 0 || url.matches('^https://.+'));
+    }
+
+    function isValidSiteContent(data) {
+      return data.keys().hasAll([
+        'brandTitle',
+        'recipientName',
+        'openingLine1',
+        'openingLine2',
+        'openingButtonText',
+        'introHeadline',
+        'introSubheadline',
+        'introMessage',
+        'exp01Title',
+        'exp01Message',
+        'exp02Title',
+        'exp02Cards',
+        'exp03Title',
+        'exp03Message',
+        'exp04Title',
+        'exp04Salutation',
+        'exp04LetterBody',
+        'exp04Closing',
+        'exp04SenderName',
+        'exp04IsPlaceholder',
+        'exp05Title',
+        'exp05Subtitle',
+        'exp06Title',
+        'exp06Prompt',
+        'exp06RevealMessage',
+        'exp07Headline',
+        'exp07Message',
+        'exp07Closing',
+        'ratingHeadline',
+        'ratingSubheadline',
+        'ratingThankYou',
+        'musicEnabled',
+        'musicUrl',
+        'musicTitle',
+        'cloudinaryCloudName',
+        'cloudinaryUploadPreset',
+        'isPublished',
+        'updatedAt',
+        'updatedBy'
+      ]) &&
+      data.keys().hasOnly([
+        'brandTitle',
+        'recipientName',
+        'openingLine1',
+        'openingLine2',
+        'openingButtonText',
+        'introHeadline',
+        'introSubheadline',
+        'introMessage',
+        'exp01Title',
+        'exp01Message',
+        'exp02Title',
+        'exp02Cards',
+        'exp03Title',
+        'exp03Message',
+        'exp04Title',
+        'exp04Salutation',
+        'exp04LetterBody',
+        'exp04Closing',
+        'exp04SenderName',
+        'exp04IsPlaceholder',
+        'exp05Title',
+        'exp05Subtitle',
+        'exp06Title',
+        'exp06Prompt',
+        'exp06RevealMessage',
+        'exp07Headline',
+        'exp07Message',
+        'exp07Closing',
+        'ratingHeadline',
+        'ratingSubheadline',
+        'ratingThankYou',
+        'musicEnabled',
+        'musicUrl',
+        'musicTitle',
+        'cloudinaryCloudName',
+        'cloudinaryUploadPreset',
+        'isPublished',
+        'updatedAt',
+        'updatedBy'
+      ]) &&
+      isBoundedString(data.brandTitle, 1, 80) &&
+      isBoundedString(data.recipientName, 1, 60) &&
+      isBoundedString(data.openingLine1, 1, 200) &&
+      isBoundedString(data.openingLine2, 1, 200) &&
+      isBoundedString(data.openingButtonText, 1, 60) &&
+      isBoundedString(data.introHeadline, 1, 120) &&
+      isBoundedString(data.introSubheadline, 1, 80) &&
+      isBoundedString(data.introMessage, 1, 1000) &&
+      isBoundedString(data.exp01Title, 1, 100) &&
+      isBoundedString(data.exp01Message, 1, 1000) &&
+      isBoundedString(data.exp02Title, 1, 100) &&
+      data.exp02Cards is list &&
+      data.exp02Cards.size() >= 1 &&
+      data.exp02Cards.size() <= 10 &&
+      data.exp02Cards[0] is string &&
+      data.exp02Cards[0].size() <= 320 &&
+      isBoundedString(data.exp03Title, 1, 100) &&
+      isBoundedString(data.exp03Message, 1, 1000) &&
+      isBoundedString(data.exp04Title, 1, 100) &&
+      isBoundedString(data.exp04Salutation, 1, 120) &&
+      isBoundedString(data.exp04LetterBody, 0, 6000) &&
+      isBoundedString(data.exp04Closing, 1, 120) &&
+      isBoundedString(data.exp04SenderName, 1, 100) &&
+      data.exp04IsPlaceholder is bool &&
+      isBoundedString(data.exp05Title, 1, 100) &&
+      isBoundedString(data.exp05Subtitle, 1, 300) &&
+      isBoundedString(data.exp06Title, 1, 100) &&
+      isBoundedString(data.exp06Prompt, 1, 300) &&
+      isBoundedString(data.exp06RevealMessage, 1, 600) &&
+      isBoundedString(data.exp07Headline, 1, 150) &&
+      isBoundedString(data.exp07Message, 1, 1000) &&
+      isBoundedString(data.exp07Closing, 1, 150) &&
+      isBoundedString(data.ratingHeadline, 1, 150) &&
+      isBoundedString(data.ratingSubheadline, 1, 300) &&
+      isBoundedString(data.ratingThankYou, 1, 600) &&
+      data.musicEnabled is bool &&
+      isValidOptionalHttpsUrl(data.musicUrl) &&
+      isBoundedString(data.musicTitle, 0, 120) &&
+      isBoundedString(data.cloudinaryCloudName, 0, 120) &&
+      isBoundedString(data.cloudinaryUploadPreset, 0, 120) &&
+      data.isPublished is bool &&
+      data.updatedAt is timestamp &&
+      isBoundedString(data.updatedBy, 1, 128) &&
+      data.updatedBy == request.auth.uid;
+    }
+
+    function isValidMemoryPhoto(data) {
+      return data.keys().hasAll([
+        'imageUrl',
+        'caption',
+        'dateLabel',
+        'order',
+        'createdAt',
+        'createdBy'
+      ]) &&
+      data.keys().hasOnly([
+        'imageUrl',
+        'caption',
+        'dateLabel',
+        'order',
+        'createdAt',
+        'createdBy'
+      ]) &&
+      isValidImageUrl(data.imageUrl) &&
+      isBoundedString(data.caption, 0, 280) &&
+      isBoundedString(data.dateLabel, 0, 80) &&
+      data.order is int &&
+      data.order >= 0 &&
+      data.order <= 500 &&
+      data.createdAt is timestamp &&
+      isBoundedString(data.createdBy, 1, 128);
+    }
+
+    function isValidRatingSubmission(data) {
+      return data.keys().hasAll(['stars', 'feedback', 'createdAt']) &&
+        data.keys().hasOnly(['stars', 'feedback', 'createdAt']) &&
+        data.stars is int &&
+        data.stars >= 1 &&
+        data.stars <= 5 &&
+        isBoundedString(data.feedback, 0, 1500) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidVisitEvent(data) {
+      return data.keys().hasAll(['device', 'isPreview', 'visitedAt']) &&
+        data.keys().hasOnly(['device', 'isPreview', 'visitedAt']) &&
+        data.device in ['mobile', 'tablet', 'desktop'] &&
+        data.isPreview is bool &&
+        data.visitedAt is timestamp;
+    }
+
+    function isValidAdminMember(data) {
+      return data.keys().hasAll(['email', 'addedAt', 'addedBy']) &&
+        data.keys().hasOnly(['email', 'addedAt', 'addedBy']) &&
+        isBoundedString(data.email, 3, 200) &&
+        data.addedAt is timestamp &&
+        isBoundedString(data.addedBy, 1, 128) &&
+        data.addedBy == request.auth.uid;
+    }
+
+    // Singleton public birthday content
+    match /siteContent/{contentId} {
+      allow get: if isValidId(contentId) && contentId == 'main';
+      allow list: if false;
+      allow create: if isValidId(contentId) &&
+        contentId == 'main' &&
+        isAdmin() &&
+        isValidSiteContent(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(contentId) &&
+        contentId == 'main' &&
+        isAdmin() &&
+        isValidSiteContent(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(contentId) && contentId == 'main' && isAdmin();
+    }
+
+    // Publicly readable memory photos, admin-only mutations
+    match /memories/{memoryId} {
+      allow get: if isValidId(memoryId);
+      allow list: if resource.data.order is int && resource.data.order >= 0;
+      allow create: if isValidId(memoryId) &&
+        isAdmin() &&
+        isValidMemoryPhoto(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(memoryId) &&
+        isAdmin() &&
+        isValidMemoryPhoto(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['imageUrl', 'caption', 'dateLabel', 'order']);
+      allow delete: if isValidId(memoryId) && isAdmin();
+    }
+
+    // Recipient ratings: public create-only, private admin reads/deletes
+    match /ratings/{ratingId} {
+      allow get: if isValidId(ratingId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(ratingId) &&
+        isValidRatingSubmission(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(ratingId) && isAdmin();
+    }
+
+    // Anonymous visit events: public create-only, private admin reads
+    match /visitEvents/{eventId} {
+      allow get: if isValidId(eventId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(eventId) &&
+        isValidVisitEvent(incoming()) &&
+        incoming().visitedAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    // Protected admin allowlist
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) &&
+        isAdmin() &&
+        isValidAdminMember(incoming()) &&
+        incoming().addedAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+  }
+}
