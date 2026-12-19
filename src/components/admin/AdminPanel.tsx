@@ -23,6 +23,7 @@ import {
   addMemoryNote,
   auth,
   checkIsAdminUser,
+  consumeRedirectSignIn,
   deleteMemoryNote,
   deleteRating,
   fetchMemoryNotes,
@@ -83,6 +84,7 @@ export function AdminPanel({
   const [savingNote, setSavingNote] = useState(false);
 
   useEffect(() => {
+    void consumeRedirectSignIn();
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       if (nextUser) {
@@ -171,13 +173,24 @@ export function AdminPanel({
     setAuthError(null);
     setAuthLoading(true);
     try {
-      const signedIn = await signInAdminWithGoogle();
+      const { user: signedIn, redirecting } = await signInAdminWithGoogle();
+      if (redirecting) {
+        setAuthError('Redirecting to Google Sign-In…');
+        return;
+      }
+      if (!signedIn) return;
       const allowed = await checkIsAdminUser(signedIn);
       setIsAdmin(allowed);
       if (!allowed) {
-        setAuthError(
-          `Signed in as ${signedIn.email || 'unknown user'}, which does not have admin access to this private control room.`
-        );
+        if (!signedIn.emailVerified) {
+          setAuthError(
+            `Signed in as ${signedIn.email || 'unknown user'}, but your email is not marked verified yet.`
+          );
+        } else {
+          setAuthError(
+            `Signed in as ${signedIn.email || 'unknown user'}, which does not have admin access to this private control room.`
+          );
+        }
       }
     } catch (err) {
       setAuthError(formatFriendlyError(err, 'Sign-in cancelled or failed.'));
@@ -188,12 +201,20 @@ export function AdminPanel({
 
   const handleSaveContent = async (nextContent?: SiteContent) => {
     const payload = nextContent ?? draft;
+    const rawMusic = (payload.musicUrl || '').trim();
+    if (rawMusic.length > 0 && !rawMusic.startsWith('https://')) {
+      showNotice(
+        'err',
+        'Custom audio link must start with https:// (or leave it blank to use the built-in music-box melody).'
+      );
+      return;
+    }
     setSaving(true);
     try {
-      await saveSiteContent(payload);
-      setDraft(payload);
-      onContentSaved(payload);
-      showNotice('ok', 'Saved! The live birthday experience is now updated.');
+      const savedClean = await saveSiteContent(payload);
+      setDraft(savedClean);
+      onContentSaved(savedClean);
+      showNotice('ok', 'Saved! Every setting is live on the birthday experience.');
     } catch (err) {
       showNotice('err', formatFriendlyError(err, 'Failed to save changes.'));
     } finally {
@@ -203,7 +224,26 @@ export function AdminPanel({
 
   const handleCopyLink = () => {
     const url = `${window.location.origin}/`;
-    navigator.clipboard?.writeText(url).catch(() => {});
+    const copyFallback = () => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        // Ignore clipboard restriction
+      }
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(url).catch(copyFallback);
+    } else {
+      copyFallback();
+    }
     setCopiedLink(true);
     window.setTimeout(() => setCopiedLink(false), 2400);
   };
@@ -684,6 +724,18 @@ export function AdminPanel({
                     />
                     <span>Show temporary placeholder text instead of my draft</span>
                   </label>
+
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleSaveContent()}
+                      disabled={saving}
+                      className="rosegold-btn inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-xs font-semibold disabled:opacity-60"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>{saving ? 'Saving…' : 'Save Personal Letter'}</span>
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -777,6 +829,18 @@ export function AdminPanel({
                     <Field label="Subheadline" value={draft.ratingSubheadline} onChange={(v) => setDraft({ ...draft, ratingSubheadline: v })} maxLength={300} />
                     <TextAreaField label="Thank You Message" value={draft.ratingThankYou} onChange={(v) => setDraft({ ...draft, ratingThankYou: v })} maxLength={600} rows={2} />
                   </SectionCard>
+
+                  <div className="flex justify-end pt-1">
+                    <button
+                      type="button"
+                      onClick={() => void handleSaveContent()}
+                      disabled={saving}
+                      className="rosegold-btn inline-flex items-center gap-2 px-7 py-3 rounded-full text-xs font-semibold disabled:opacity-60"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>{saving ? 'Saving…' : 'Save All Messages'}</span>
+                    </button>
+                  </div>
                 </div>
               )}
 

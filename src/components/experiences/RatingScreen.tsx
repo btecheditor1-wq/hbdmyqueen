@@ -118,7 +118,7 @@ export function RatingScreen({
                     aria-label={`${num} star${num > 1 ? 's' : ''}`}
                     onMouseEnter={() => setHovered(num)}
                     onClick={() => setStars(num)}
-                    className="p-2 rounded-full transition-transform duration-150 hover:scale-115 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D43D75]"
+                    className="p-2 rounded-full transition-transform duration-150 hover:scale-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D43D75]"
                   >
                     <Star
                       className={`w-9 h-9 sm:w-11 sm:h-11 transition-colors duration-200 ${

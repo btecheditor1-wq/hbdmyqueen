@@ -1,8 +1,14 @@
 import { initializeApp } from 'firebase/app';
 import {
+  browserLocalPersistence,
+  browserSessionPersistence,
   getAuth,
+  getRedirectResult,
   GoogleAuthProvider,
+  inMemoryPersistence,
+  setPersistence,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   type User,
 } from 'firebase/auth';
@@ -40,6 +46,23 @@ export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+// Cross-browser auth persistence fallback (Safari Private / Firefox strict tracking protection)
+const authPersistenceReady: Promise<void> = (async () => {
+  try {
+    await setPersistence(auth, browserLocalPersistence);
+  } catch {
+    try {
+      await setPersistence(auth, browserSessionPersistence);
+    } catch {
+      try {
+        await setPersistence(auth, inMemoryPersistence);
+      } catch {
+        // Default SDK fallback
+      }
+    }
+  }
+})();
 
 export enum OperationType {
   CREATE = 'create',
@@ -94,20 +117,49 @@ export function handleFirestoreError(
 }
 
 export function formatFriendlyError(err: unknown, fallback = 'Something went wrong.'): string {
+  if (!err) return fallback;
+
+  const code = typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code) : '';
+  if (code === 'auth/popup-blocked') {
+    return 'Popup was blocked by your browser. Redirecting to Google Sign-In…';
+  }
+  if (code === 'auth/popup-closed-by-user') {
+    return 'Sign-in window was closed before completing login. Please try again.';
+  }
+  if (code === 'auth/unauthorized-domain') {
+    return 'This website domain is not yet authorized in Firebase Authentication → Authorized domains.';
+  }
+  if (code === 'auth/network-request-failed') {
+    return 'Network issue reaching Google/Firebase. Please check your internet connection and retry.';
+  }
+  if (code === 'auth/cancelled-popup-request') {
+    return 'Sign-in request was replaced. Please tap Sign In once.';
+  }
+  if (code === 'auth/web-storage-unsupported') {
+    return 'This browser is blocking sign-in storage. Enable cookies/site data or open in Safari/Chrome.';
+  }
+
   if (!(err instanceof Error)) return fallback;
   try {
     const parsed = JSON.parse(err.message) as Partial<FirestoreErrorInfo>;
     if (parsed?.error) {
       if (parsed.error.includes('Missing or insufficient permissions')) {
-        return `Permission denied on ${parsed.path || 'database'}. Make sure you are signed in with your admin Google account.`;
+        return `Permission denied on ${parsed.path || 'database'}. Please sign out and sign back in with ${BOOTSTRAPPED_ADMIN_EMAIL}.`;
       }
       if (parsed.error.includes('requires an index')) {
         return `Database query index is still building for ${parsed.path || 'collection'}.`;
+      }
+      if (parsed.error.includes('offline')) {
+        return 'You appear to be offline. Reconnect and try saving again.';
       }
       return parsed.error;
     }
   } catch {
     // Plain error message
+  }
+
+  if (err.message.includes('Missing or insufficient permissions')) {
+    return `Permission denied. Please verify you are signed in with ${BOOTSTRAPPED_ADMIN_EMAIL}.`;
   }
   return err.message || fallback;
 }
@@ -115,24 +167,50 @@ export function formatFriendlyError(err: unknown, fallback = 'Something went wro
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'btecheditor1@gmail.com';
 
 let connectionTested = false;
+// Test against the publicly readable singleton doc (never a denied /test/* path!)
 export async function testConnection(): Promise<boolean> {
   if (connectionTested) return true;
   connectionTested = true;
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
+    await getDocFromServer(doc(db, 'siteContent', 'main'));
     return true;
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+    if (error instanceof Error && error.message.toLowerCase().includes('offline')) {
+      console.warn('Firebase client is currently offline.');
       return false;
     }
     return true;
   }
 }
 
-export async function signInAdminWithGoogle(): Promise<User> {
-  const result = await signInWithPopup(auth, googleProvider);
-  return result.user;
+export async function consumeRedirectSignIn(): Promise<User | null> {
+  await authPersistenceReady;
+  try {
+    const result = await getRedirectResult(auth);
+    return result?.user ?? null;
+  } catch (err) {
+    console.warn('Redirect sign-in check skipped:', err);
+    return null;
+  }
+}
+
+// Cross-browser Google Sign-In: popup first, automatic redirect fallback for Safari/mobile/Firefox popup blockers
+export async function signInAdminWithGoogle(): Promise<{ user: User | null; redirecting: boolean }> {
+  await authPersistenceReady;
+  try {
+    const result = await signInWithPopup(auth, googleProvider);
+    return { user: result.user, redirecting: false };
+  } catch (err) {
+    const code = typeof err === 'object' && err && 'code' in err ? String((err as { code?: unknown }).code) : '';
+    if (
+      code === 'auth/popup-blocked' ||
+      code === 'auth/operation-not-supported-in-this-environment'
+    ) {
+      await signInWithRedirect(auth, googleProvider);
+      return { user: null, redirecting: true };
+    }
+    throw err;
+  }
 }
 
 export async function signOutAdmin(): Promise<void> {
@@ -157,12 +235,12 @@ function clampString(val: unknown, fallback: string, maxLen: number): string {
   return str.slice(0, maxLen);
 }
 
-function sanitizeSiteContentForWrite(input: SiteContent, uid: string) {
+function sanitizeSiteContentFields(input: SiteContent): SiteContent {
   const cards = (input.exp02Cards || [])
-    .map((c) => c.trim().slice(0, 320))
+    .map((c) => (typeof c === 'string' ? c.trim().slice(0, 320) : ''))
     .filter((c) => c.length > 0)
     .slice(0, 10);
-  const safeCards = cards.length > 0 ? cards : DEFAULT_SITE_CONTENT.exp02Cards;
+  const safeCards = cards.length > 0 ? cards : [...DEFAULT_SITE_CONTENT.exp02Cards];
 
   const cleanMusicUrl = (input.musicUrl || '').trim();
   const safeMusicUrl =
@@ -208,8 +286,6 @@ function sanitizeSiteContentForWrite(input: SiteContent, uid: string) {
     musicUrl: safeMusicUrl,
     musicTitle: clampString(input.musicTitle, DEFAULT_SITE_CONTENT.musicTitle, 120),
     isPublished: Boolean(input.isPublished),
-    updatedAt: serverTimestamp(),
-    updatedBy: uid,
   };
 }
 
@@ -237,7 +313,7 @@ export async function fetchSiteContent(): Promise<SiteContent> {
       exp02Cards:
         Array.isArray(rawCards) && rawCards.length > 0
           ? rawCards.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
-          : DEFAULT_SITE_CONTENT.exp02Cards,
+          : [...DEFAULT_SITE_CONTENT.exp02Cards],
       exp03Title: typeof data.exp03Title === 'string' && data.exp03Title ? data.exp03Title : DEFAULT_SITE_CONTENT.exp03Title,
       exp03Message: typeof data.exp03Message === 'string' && data.exp03Message ? data.exp03Message : DEFAULT_SITE_CONTENT.exp03Message,
       exp04Title: typeof data.exp04Title === 'string' && data.exp04Title ? data.exp04Title : DEFAULT_SITE_CONTENT.exp04Title,
@@ -267,19 +343,27 @@ export async function fetchSiteContent(): Promise<SiteContent> {
   }
 }
 
-export async function saveSiteContent(content: SiteContent): Promise<void> {
+export async function saveSiteContent(content: SiteContent): Promise<SiteContent> {
   const user = auth.currentUser;
   if (!user) throw new Error('Please sign in with your admin Google account to save changes.');
+  if (!user.emailVerified) {
+    throw new Error('Your Google account email is not verified yet. Please verify it and sign in again.');
+  }
   const path = 'siteContent/main';
+  const clean = sanitizeSiteContentFields(content);
   try {
-    const payload = sanitizeSiteContentForWrite(content, user.uid);
-    await setDoc(doc(db, 'siteContent', 'main'), payload);
+    await setDoc(doc(db, 'siteContent', 'main'), {
+      ...clean,
+      updatedAt: serverTimestamp(),
+      updatedBy: user.uid,
+    });
+    return clean;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
 
-// Explicit where('order', '>=', 0) guarantees compatibility with hardened Firestore list rules!
+// Explicit where('order', '>=', 0) guarantees compatibility with hardened Firestore list rules
 export async function fetchMemoryNotes(): Promise<MemoryNote[]> {
   const path = 'memoryNotes';
   try {
@@ -449,8 +533,12 @@ export async function deleteRating(id: string): Promise<void> {
 export async function recordVisitEvent(isPreview: boolean): Promise<void> {
   const sessionKey = isPreview ? 'asmat_preview_visit_recorded' : 'asmat_visit_recorded';
   try {
-    if (typeof window !== 'undefined' && window.sessionStorage.getItem(sessionKey)) {
-      return;
+    if (typeof window !== 'undefined') {
+      try {
+        if (window.sessionStorage.getItem(sessionKey)) return;
+      } catch {
+        // Safari private mode / sandboxed iframe storage block
+      }
     }
     const width = typeof window !== 'undefined' ? window.innerWidth : 1280;
     const device = width < 768 ? 'mobile' : width < 1024 ? 'tablet' : 'desktop';
@@ -460,7 +548,11 @@ export async function recordVisitEvent(isPreview: boolean): Promise<void> {
       visitedAt: serverTimestamp(),
     });
     if (typeof window !== 'undefined') {
-      window.sessionStorage.setItem(sessionKey, '1');
+      try {
+        window.sessionStorage.setItem(sessionKey, '1');
+      } catch {
+        // Ignore storage write restriction
+      }
     }
   } catch (error) {
     console.warn('Visit analytics ping skipped:', error);

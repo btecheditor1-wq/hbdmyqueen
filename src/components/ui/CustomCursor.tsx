@@ -8,7 +8,8 @@ export function CustomCursor({ enabled }: { enabled: boolean }) {
 
   useEffect(() => {
     if (!enabled) return;
-    const isFinePointer = window.matchMedia('(pointer: fine)').matches;
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const isFinePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!isFinePointer || prefersReduced) return;
 

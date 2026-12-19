@@ -30,7 +30,10 @@ export function Exp04Letter({ content, onSealBreak, onNext }: Exp04LetterProps) 
       setVisibleChars(0);
       return;
     }
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) {
       setVisibleChars(letterText.length);
       return;

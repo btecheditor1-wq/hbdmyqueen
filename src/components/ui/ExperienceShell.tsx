@@ -40,7 +40,7 @@ export function ExperienceShell({
   const meta = STEP_META[currentStep];
 
   return (
-    <div className="relative z-10 min-h-screen w-full flex flex-col justify-between">
+    <div className="relative z-10 screen-safe w-full flex flex-col justify-between">
       {/* Clean 3-zone top bar */}
       <header className="w-full px-5 sm:px-8 pt-5 pb-3 flex items-center justify-between gap-4 sm:gap-8">
         <button

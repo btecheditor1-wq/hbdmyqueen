@@ -39,6 +39,32 @@ function getRouteFromPath(pathname: string): RouteMode {
   return 'experience';
 }
 
+function copyTextToClipboard(text: string): void {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(text).catch(() => {
+      fallbackCopyText(text);
+    });
+    return;
+  }
+  fallbackCopyText(text);
+}
+
+function fallbackCopyText(text: string): void {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+  } catch {
+    // Ignore unsupported clipboard environments
+  }
+}
+
 export default function App() {
   const [route, setRoute] = useState<RouteMode>(() =>
     typeof window !== 'undefined' ? getRouteFromPath(window.location.pathname) : 'experience'
@@ -197,7 +223,7 @@ export default function App() {
 
   const handleCopyShareLink = () => {
     const url = `${window.location.origin}/`;
-    navigator.clipboard?.writeText(url).catch(() => {});
+    copyTextToClipboard(url);
     setCopiedLink(true);
     window.setTimeout(() => setCopiedLink(false), 2400);
   };
@@ -212,7 +238,7 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <div className="relative min-h-screen w-full bg-[#FBEBF0] text-[#3B1528] overflow-x-hidden">
+      <div className="relative screen-safe w-full bg-[#FBE9F0] text-[#351023] overflow-x-hidden">
         <CustomCursor enabled={route !== 'admin'} />
 
         <RoyalSceneCanvas

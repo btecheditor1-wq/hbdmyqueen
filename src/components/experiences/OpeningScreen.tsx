@@ -53,7 +53,7 @@ export function OpeningScreen({ content, revealing, onUnlock }: OpeningScreenPro
         className="w-full royal-glass-elevated rounded-3xl p-8 sm:p-11 flex flex-col items-center"
       >
         <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#FFF0F6] to-[#FBD5E5] border border-[#D43D75]/30 shadow-inner flex items-center justify-center mb-4">
-          <Lock className="w-4.5 h-4.5 text-[#D43D75]" />
+          <Lock className="w-5 h-5 text-[#D43D75]" />
         </div>
 
         <p className="font-serif italic text-lg sm:text-xl text-[#6E3752] mb-2">
@@ -76,13 +76,17 @@ export function OpeningScreen({ content, revealing, onUnlock }: OpeningScreenPro
             id="boyfriend-name"
             type="text"
             autoComplete="off"
+            autoCapitalize="words"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="go"
             value={nameInput}
             onChange={(e) => {
               setNameInput(e.target.value);
               if (errorMsg) setErrorMsg(null);
             }}
             placeholder="Type his name here…"
-            className="pink-input w-full rounded-full px-6 py-3.5 text-center text-sm sm:text-base font-medium"
+            className="pink-input w-full rounded-full px-6 py-3.5 text-center text-base font-medium"
           />
 
           {errorMsg && (

@@ -1,8 +1,7 @@
 // Procedural romantic music-box & warm velvet pad synthesizer (zero external 404 assets)
-// Plus seamless HTTPS audio file playback when an admin uploads/links custom music.
+// Cross-browser safe (reuses one AudioContext to satisfy iOS Safari / Chrome limits).
 
 const MELODY_NOTES_HZ = [
-  // Gentle romantic nocturne in F major / D minor (music-box register)
   523.25, // C5
   659.25, // E5
   783.99, // G5
@@ -28,8 +27,18 @@ const PAD_CHORDS_HZ: number[][] = [
   [196.0, 246.94, 293.66, 392.0],  // G
 ];
 
+function getAudioContextCtor(): typeof AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as unknown as {
+    AudioContext?: typeof AudioContext;
+    webkitAudioContext?: typeof AudioContext;
+  };
+  return w.AudioContext || w.webkitAudioContext || null;
+}
+
 class RomanticAudioEngine {
   private ctx: AudioContext | null = null;
+  private chimeCtx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private noteTimer: number | null = null;
   private chordTimer: number | null = null;
@@ -49,50 +58,51 @@ class RomanticAudioEngine {
       const audio = new Audio(cleanUrl);
       audio.loop = true;
       audio.volume = 0.42;
-      audio.crossOrigin = 'anonymous';
+      audio.preload = 'auto';
+      // Do NOT set crossOrigin='anonymous' so third-party HTTPS MP3s without CORS headers still play on Safari/Chrome
       this.htmlAudio = audio;
       try {
         await audio.play();
         this.playing = true;
         return;
       } catch (err) {
-        console.warn('Custom audio playback failed; falling back to ambient nocturne.', err);
+        console.warn('Custom audio playback failed; falling back to built-in nocturne.', err);
         this.htmlAudio = null;
         this.currentUrl = '';
       }
     }
 
-    // Fallback or default: lush procedural Web Audio music box + pad
-    if (typeof window === 'undefined') return;
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx = getAudioContextCtor();
     if (!AudioCtx) return;
 
-    this.ctx = new AudioCtx();
-    if (this.ctx.state === 'suspended') {
-      await this.ctx.resume().catch(() => {});
+    try {
+      this.ctx = new AudioCtx();
+      if (this.ctx.state === 'suspended') {
+        await this.ctx.resume().catch(() => {});
+      }
+
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.setValueAtTime(0.001, this.ctx.currentTime);
+      this.masterGain.gain.exponentialRampToValueAtTime(0.18, this.ctx.currentTime + 1.4);
+      this.masterGain.connect(this.ctx.destination);
+
+      this.playing = true;
+      this.noteIndex = 0;
+      this.chordIndex = 0;
+
+      this.playPadChord();
+      this.playMusicBoxNote();
+
+      this.chordTimer = window.setInterval(() => {
+        if (this.playing) this.playPadChord();
+      }, 5200);
+
+      this.noteTimer = window.setInterval(() => {
+        if (this.playing) this.playMusicBoxNote();
+      }, 1300);
+    } catch (err) {
+      console.warn('Web Audio start skipped:', err);
     }
-
-    this.masterGain = this.ctx.createGain();
-    this.masterGain.gain.setValueAtTime(0.001, this.ctx.currentTime);
-    this.masterGain.gain.exponentialRampToValueAtTime(0.18, this.ctx.currentTime + 1.4);
-    this.masterGain.connect(this.ctx.destination);
-
-    this.playing = true;
-    this.noteIndex = 0;
-    this.chordIndex = 0;
-
-    this.playPadChord();
-    this.playMusicBoxNote();
-
-    this.chordTimer = window.setInterval(() => {
-      if (this.playing) this.playPadChord();
-    }, 5200);
-
-    this.noteTimer = window.setInterval(() => {
-      if (this.playing) this.playMusicBoxNote();
-    }, 1300);
   }
 
   public stop(): void {
@@ -106,8 +116,12 @@ class RomanticAudioEngine {
       this.chordTimer = null;
     }
     if (this.htmlAudio) {
-      this.htmlAudio.pause();
-      this.htmlAudio.src = '';
+      try {
+        this.htmlAudio.pause();
+        this.htmlAudio.src = '';
+      } catch {
+        // Ignore teardown issues
+      }
       this.htmlAudio = null;
       this.currentUrl = '';
     }
@@ -130,7 +144,18 @@ class RomanticAudioEngine {
 
   public playChime(freq = 880): void {
     try {
-      const ctx = this.ctx ?? new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+      let ctx = this.ctx;
+      if (!ctx) {
+        if (!this.chimeCtx || this.chimeCtx.state === 'closed') {
+          const AudioCtx = getAudioContextCtor();
+          if (!AudioCtx) return;
+          this.chimeCtx = new AudioCtx();
+        }
+        ctx = this.chimeCtx;
+      }
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {});
+      }
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';

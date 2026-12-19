@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, ChevronLeft, ChevronRight, Heart, Sparkles, X } from 'lucide-react';
 import {
@@ -103,6 +103,20 @@ export function Exp05Gallery({ content, notes, onNext }: Exp05GalleryProps) {
     if (activeIndex === null) return;
     setActiveIndex((activeIndex + 1) % items.length);
   };
+
+  useEffect(() => {
+    if (activeIndex === null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActiveIndex(null);
+      else if (e.key === 'ArrowLeft' && items.length > 1) {
+        setActiveIndex((prev) => (prev === null ? null : (prev - 1 + items.length) % items.length));
+      } else if (e.key === 'ArrowRight' && items.length > 1) {
+        setActiveIndex((prev) => (prev === null ? null : (prev + 1) % items.length));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeIndex, items.length]);
 
   return (
     <div className="w-full max-w-6xl mx-auto flex flex-col items-center">

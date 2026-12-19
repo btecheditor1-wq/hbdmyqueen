@@ -2,7 +2,7 @@
 
 @theme {
   --font-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
-  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --color-blush-bg: #fbe9f0;
   --color-blush-deep: #f2c8d8;
   --color-rose-ink: #351023;
@@ -24,8 +24,11 @@
       radial-gradient(ellipse 70% 50% at 88% 85%, rgba(244, 184, 208, 0.55) 0%, transparent 65%),
       radial-gradient(ellipse 55% 40% at 50% 50%, rgba(255, 248, 251, 0.72) 0%, transparent 72%);
     color: #351023;
-    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
   }
 
   h1,
@@ -39,6 +42,7 @@
   button,
   a {
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
 
   :focus-visible {
@@ -47,9 +51,15 @@
   }
 }
 
+/* Cross-browser dynamic viewport height (iOS Safari & Android Chrome toolbars) */
+.screen-safe {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
 /* Couture porcelain-pink glass surfaces (no heavy backdrop-filter over WebGL) */
 .royal-glass {
-  background: linear-gradient(165deg, rgba(255, 252, 254, 0.93) 0%, rgba(255, 241, 247, 0.88) 100%);
+  background: linear-gradient(165deg, rgba(255, 252, 254, 0.94) 0%, rgba(255, 241, 247, 0.89) 100%);
   border: 1px solid rgba(212, 61, 117, 0.2);
   border-top-color: rgba(255, 255, 255, 0.96);
   border-bottom-color: rgba(201, 134, 107, 0.28);
@@ -60,7 +70,7 @@
 }
 
 .royal-glass-elevated {
-  background: linear-gradient(165deg, rgba(255, 253, 254, 0.96) 0%, rgba(255, 242, 248, 0.93) 100%);
+  background: linear-gradient(165deg, rgba(255, 253, 254, 0.96) 0%, rgba(255, 242, 248, 0.94) 100%);
   border: 1px solid rgba(212, 61, 117, 0.26);
   border-top-color: rgba(255, 255, 255, 1);
   border-bottom-color: rgba(201, 134, 107, 0.36);
@@ -96,6 +106,8 @@
 .rosegold-btn {
   position: relative;
   overflow: hidden;
+  -webkit-appearance: none;
+  appearance: none;
   background: linear-gradient(135deg, #f27aa6 0%, #d43d75 54%, #a82558 100%);
   color: #ffffff;
   box-shadow:
@@ -135,7 +147,9 @@
 }
 
 .pink-outline-btn {
-  background: rgba(255, 251, 253, 0.9);
+  -webkit-appearance: none;
+  appearance: none;
+  background: rgba(255, 251, 253, 0.92);
   color: #6e3752;
   border: 1px solid rgba(212, 61, 117, 0.28);
   box-shadow: 0 4px 12px -6px rgba(145, 36, 82, 0.12);
@@ -150,11 +164,20 @@
 }
 
 .pink-input {
+  -webkit-appearance: none;
+  appearance: none;
   background: #fff9fb;
   border: 1px solid rgba(212, 61, 117, 0.26);
   color: #351023;
+  font-size: 16px; /* Prevents iOS Safari auto-zoom on focus */
   box-shadow: inset 0 1px 2px rgba(145, 36, 82, 0.05);
   transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+@media (min-width: 640px) {
+  .pink-input {
+    font-size: 14px;
+  }
 }
 
 .pink-input::placeholder {
@@ -183,27 +206,38 @@
   background: linear-gradient(90deg, transparent, rgba(212, 61, 117, 0.35), transparent);
 }
 
-/* Couture shimmer text for hero moments */
+/* Couture shimmer text with Safari -webkit- prefix fallback */
 .rose-gold-text {
+  color: #c9346c;
   background: linear-gradient(125deg, #c22e66 0%, #e5588c 45%, #c9866b 100%);
   -webkit-background-clip: text;
   background-clip: text;
-  color: transparent;
+  -webkit-text-fill-color: transparent;
 }
 
-/* 3D envelope perspective utilities */
+/* Cross-browser 3D envelope perspective utilities (Safari/Firefox/Chrome) */
 .envelope-stage {
+  -webkit-perspective: 1400px;
   perspective: 1400px;
 }
 
 .envelope-flap {
+  -webkit-transform-origin: top center;
   transform-origin: top center;
+  -webkit-transform-style: preserve-3d;
   transform-style: preserve-3d;
+  -webkit-backface-visibility: visible;
   backface-visibility: visible;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Firefox & WebKit cross-browser scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(212, 61, 117, 0.34) #fbe9f0;
 }
 
 ::-webkit-scrollbar {
@@ -214,11 +248,11 @@
   background: #fbe9f0;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(212, 61, 117, 0.32);
+  background: rgba(212, 61, 117, 0.34);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(212, 61, 117, 0.55);
+  background: rgba(212, 61, 117, 0.56);
 }
 
 @media (prefers-reduced-motion: reduce) {

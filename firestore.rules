@@ -29,7 +29,9 @@ service cloud.firestore {
     }
 
     function isBootstrappedAdmin() {
-      return isVerifiedUser() && request.auth.token.email == 'btecheditor1@gmail.com';
+      return isVerifiedUser() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'btecheditor1@gmail.com';
     }
 
     function isAdmin() {
@@ -39,13 +41,14 @@ service cloud.firestore {
       );
     }
 
+    // Generous character bounds account for UTF-8 emoji/international text without permitting unbounded payloads
     function isBoundedString(val, minLen, maxLen) {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
     function isValidOptionalHttpsUrl(url) {
       return url is string &&
-        url.size() <= 1000 &&
+        url.size() <= 1500 &&
         (url.size() == 0 || url.matches('^https://.+'));
     }
 
@@ -128,44 +131,44 @@ service cloud.firestore {
         'updatedAt',
         'updatedBy'
       ]) &&
-      isBoundedString(data.brandTitle, 1, 80) &&
-      isBoundedString(data.recipientName, 1, 60) &&
-      isBoundedString(data.openingLine1, 1, 200) &&
-      isBoundedString(data.openingLine2, 1, 200) &&
-      isBoundedString(data.openingButtonText, 1, 60) &&
-      isBoundedString(data.introHeadline, 1, 120) &&
-      isBoundedString(data.introSubheadline, 1, 80) &&
-      isBoundedString(data.introMessage, 1, 1000) &&
-      isBoundedString(data.exp01Title, 1, 100) &&
-      isBoundedString(data.exp01Message, 1, 1000) &&
-      isBoundedString(data.exp02Title, 1, 100) &&
+      isBoundedString(data.brandTitle, 1, 160) &&
+      isBoundedString(data.recipientName, 1, 120) &&
+      isBoundedString(data.openingLine1, 1, 400) &&
+      isBoundedString(data.openingLine2, 1, 400) &&
+      isBoundedString(data.openingButtonText, 1, 120) &&
+      isBoundedString(data.introHeadline, 1, 240) &&
+      isBoundedString(data.introSubheadline, 1, 160) &&
+      isBoundedString(data.introMessage, 1, 2000) &&
+      isBoundedString(data.exp01Title, 1, 200) &&
+      isBoundedString(data.exp01Message, 1, 2000) &&
+      isBoundedString(data.exp02Title, 1, 200) &&
       data.exp02Cards is list &&
       data.exp02Cards.size() >= 1 &&
       data.exp02Cards.size() <= 10 &&
       data.exp02Cards[0] is string &&
-      data.exp02Cards[0].size() <= 320 &&
-      isBoundedString(data.exp03Title, 1, 100) &&
-      isBoundedString(data.exp03Message, 1, 1000) &&
-      isBoundedString(data.exp04Title, 1, 100) &&
-      isBoundedString(data.exp04Salutation, 1, 120) &&
-      isBoundedString(data.exp04LetterBody, 0, 6000) &&
-      isBoundedString(data.exp04Closing, 1, 120) &&
-      isBoundedString(data.exp04SenderName, 1, 100) &&
+      data.exp02Cards[0].size() <= 640 &&
+      isBoundedString(data.exp03Title, 1, 200) &&
+      isBoundedString(data.exp03Message, 1, 2000) &&
+      isBoundedString(data.exp04Title, 1, 200) &&
+      isBoundedString(data.exp04Salutation, 1, 240) &&
+      isBoundedString(data.exp04LetterBody, 0, 12000) &&
+      isBoundedString(data.exp04Closing, 1, 240) &&
+      isBoundedString(data.exp04SenderName, 1, 200) &&
       data.exp04IsPlaceholder is bool &&
-      isBoundedString(data.exp05Title, 1, 100) &&
-      isBoundedString(data.exp05Subtitle, 1, 300) &&
-      isBoundedString(data.exp06Title, 1, 100) &&
-      isBoundedString(data.exp06Prompt, 1, 300) &&
-      isBoundedString(data.exp06RevealMessage, 1, 600) &&
-      isBoundedString(data.exp07Headline, 1, 150) &&
-      isBoundedString(data.exp07Message, 1, 1000) &&
-      isBoundedString(data.exp07Closing, 1, 150) &&
-      isBoundedString(data.ratingHeadline, 1, 150) &&
-      isBoundedString(data.ratingSubheadline, 1, 300) &&
-      isBoundedString(data.ratingThankYou, 1, 600) &&
+      isBoundedString(data.exp05Title, 1, 200) &&
+      isBoundedString(data.exp05Subtitle, 1, 600) &&
+      isBoundedString(data.exp06Title, 1, 200) &&
+      isBoundedString(data.exp06Prompt, 1, 600) &&
+      isBoundedString(data.exp06RevealMessage, 1, 1200) &&
+      isBoundedString(data.exp07Headline, 1, 300) &&
+      isBoundedString(data.exp07Message, 1, 2000) &&
+      isBoundedString(data.exp07Closing, 1, 300) &&
+      isBoundedString(data.ratingHeadline, 1, 300) &&
+      isBoundedString(data.ratingSubheadline, 1, 600) &&
+      isBoundedString(data.ratingThankYou, 1, 1200) &&
       data.musicEnabled is bool &&
       isValidOptionalHttpsUrl(data.musicUrl) &&
-      isBoundedString(data.musicTitle, 0, 120) &&
+      isBoundedString(data.musicTitle, 0, 240) &&
       data.isPublished is bool &&
       data.updatedAt is timestamp &&
       isBoundedString(data.updatedBy, 1, 128) &&
@@ -189,10 +192,10 @@ service cloud.firestore {
         'createdAt',
         'createdBy'
       ]) &&
-      isBoundedString(data.title, 1, 120) &&
-      isBoundedString(data.message, 1, 800) &&
-      isBoundedString(data.dateLabel, 0, 80) &&
-      data.order is int &&
+      isBoundedString(data.title, 1, 240) &&
+      isBoundedString(data.message, 1, 1600) &&
+      isBoundedString(data.dateLabel, 0, 160) &&
+      data.order is number &&
       data.order >= 0 &&
       data.order <= 500 &&
       data.createdAt is timestamp &&
@@ -205,7 +208,7 @@ service cloud.firestore {
         data.stars is int &&
         data.stars >= 1 &&
         data.stars <= 5 &&
-        isBoundedString(data.feedback, 0, 1500) &&
+        isBoundedString(data.feedback, 0, 3000) &&
         data.createdAt is timestamp;
     }
 
@@ -246,7 +249,7 @@ service cloud.firestore {
     // Publicly readable "Remember when..." memory notes (query filters order >= 0)
     match /memoryNotes/{noteId} {
       allow get: if isValidId(noteId);
-      allow list: if resource.data.order is int && resource.data.order >= 0;
+      allow list: if resource.data.order is number && resource.data.order >= 0;
       allow create: if isValidId(noteId) &&
         isAdmin() &&
         isValidMemoryNote(incoming()) &&
@@ -283,9 +286,9 @@ service cloud.firestore {
       allow delete: if isValidId(eventId) && isAdmin();
     }
 
-    // Protected admin allowlist
+    // Protected admin allowlist (signed-in users may read only their own membership doc)
     match /admins/{uid} {
-      allow get: if isValidId(uid) && isAdmin();
+      allow get: if isValidId(uid) && (isAdmin() || (isSignedIn() && request.auth.uid == uid));
       allow list: if isAdmin();
       allow create: if isValidId(uid) &&
         isAdmin() &&
